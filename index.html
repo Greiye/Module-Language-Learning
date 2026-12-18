@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tavern Dummy — Module Language Learning v0.1.0</title>
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div id="title">酒場の案山子 <span>Tavern Dummy · v0.1.0</span></div>
+    <div id="bars">
+      <div class="bar"><label>You</label><div class="track"><div id="playerHp"></div></div></div>
+      <div class="bar"><label>案山子</label><div class="track"><div id="dummyHp"></div></div></div>
+    </div>
+    <button id="notebookBtn" type="button">Notebook</button>
+  </div>
+  <div id="prompt" class="hidden">E / Tap — Talk to the dummy 話す</div>
+  <div id="dialogue" class="hidden">
+    <div id="speaker">案山子 (かかし)</div>
+    <div id="line"></div>
+    <div id="subline"></div>
+    <div id="timerWrap" class="hidden"><div id="timer"></div></div>
+    <div id="choices"></div>
+  </div>
+  <div id="notebook" class="hidden">
+    <h2>Notebook 手帳</h2>
+    <div id="words"></div>
+    <button id="closeNotebook" type="button">Close</button>
+  </div>
+  <div id="touch">
+    <div id="stick"><div id="knob"></div></div>
+    <button id="interactBtn" type="button">話す</button>
+  </div>
+  <div id="help">WASD / arrows / stick — move · E — talk · Arrows / swipe — dodge</div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
