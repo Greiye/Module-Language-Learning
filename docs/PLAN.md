@@ -174,7 +174,7 @@ adapters (host game implements)
 - **Input:** mouse + touch, responsive design (drawing, dodge, riposte all
   work on both).
 - **Grandma = girlfriend's mom.** One character, respectful register.
-- **Characters fictional**, except girlfriend character's name: **Afu-chan**.
+- **Characters fictional**, except girlfriend character's name: **Af-chan**.
 - **Tech:** Three.js (true HD-2D + arena camera; room geometry carries to
   the 3D RPG).
 - **Voice:** pre-generated TTS per phrase; pitch accent marked in notebook.
@@ -296,7 +296,7 @@ tagged when playable; `main` always runs.
 |---|---|
 | v0.1.0 | Room + movement + dummy dodge/riposte (directions) |
 | v0.2.0 | Kanji drawing strike |
-| v0.3.0 | Afu-chan + mom dialogue, register bonks, meters |
+| v0.3.0 | Af-chan + mom dialogue, register bonks, meters |
 | v0.4.0 | Room build-outs (board, innkeeper, cat, cellar, patrons) |
 | v1.0.0 | Full v0.1 scope as originally specced, native-checked phrases, TTS |
 
@@ -367,7 +367,7 @@ bonks, and character. Priority order:
    particles.
 4. **Idle life** — dummy sway/bob (exists), player breathing, fireplace
    flicker (exists), dust motes, lantern sway.
-5. **Character animation** — Afu-chan/mom idle, talk bounce, reaction
+5. **Character animation** — Af-chan/mom idle, talk bounce, reaction
    faces (pleased/correcting) tied to register bonks; cat tail/ear flicks.
 6. **Transitions** — battle start ritual: dummy hops off stand, tables
    slide back, camera swings to arena. Cellar door creak + light spill.
@@ -386,4 +386,4 @@ stroke-order numbers at low mastery, fading to ghost only, then blank
 canvas from memory. Guidance fade is part of the animation changes:
 ghost strokes animate in order as the demonstration before the player draws.
 Other v0.2 questions (draw timing, scoring, timer, kanji set, animation
-order, Afu-chan/mom timing) still open.
+order, Af-chan/mom timing) still open.

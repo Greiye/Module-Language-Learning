@@ -35,7 +35,7 @@ difficulty dial.
 - Talk bounce: small y bob per syllable while dialogue types.
 - Reaction faces: pleased, correcting, surprised. Register bonk triggers
   the correcting face plus a head shake, never anger from mom.
-- Afu-chan affection gains: heart puff. Mom approval gains: small bow.
+- Af-chan affection gains: heart puff. Mom approval gains: small bow.
 - Cat: tail sway, ear flicks, sits and stares until addressed correctly.
 
 ## 6. Transitions

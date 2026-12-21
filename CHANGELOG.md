@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.3.3
+- Rename Afu-chan to Af-chan.
+
 ## v0.3.2
 - In-game recorder: Record button captures canvas to WebM and downloads the clip.
 
@@ -7,7 +10,7 @@
 - Talk prompt names the nearest NPC.
 
 ## v0.3.0
-- Afu-chan (12 casual phrases, affection meter) and mom (16 respectful phrases, approval meter) in tavern corners. Register bonks, reaction animation, pitch-shifted TTS. Phrases marked unvalidated pending native check.
+- Af-chan (12 casual phrases, affection meter) and mom (16 respectful phrases, approval meter) in tavern corners. Register bonks, reaction animation, pitch-shifted TTS. Phrases marked unvalidated pending native check.
 
 ## v0.2.1
 - Fix overlapping stroke numbers on the draw ghost.
