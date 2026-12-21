@@ -88,9 +88,17 @@ function texSprite(path,scale=1.7,aspect=.62){
   const tex=texLoader.load(path); tex.colorSpace=THREE.SRGBColorSpace; tex.magFilter=THREE.NearestFilter;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(scale*aspect,scale),
     new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,alphaTest:.08}));
+  m.userData.baseAspect=aspect;
   scene.add(m); return m;
 }
 const DIRS=['south','southeast','east','northeast','north','northwest','west','southwest'];
+// true w/h of each sliced direction sprite, same order as DIRS; slices are
+// trimmed per direction, so one plane aspect would stretch some facings
+const DIR_ASPECT={
+  'af-chan':[.289,.289,.258,.286,.289,.292,.292,.292],
+  'mom':[.393,.557,.521,.388,.471,.385,.549,.362],
+  'innkeeper':[.427,.5,.5,.474,.466,.492,.315,.411],
+  'cat':[.565,.667,.668,.681,.684,.688,.69,.643]};
 function dirTextures(name){ return DIRS.map(d=>{ const t=texLoader.load(`assets/characters/${name}/${d}.png`);
   t.colorSpace=THREE.SRGBColorSpace; t.magFilter=THREE.NearestFilter; return t; }); }
 const npcDirs={};
@@ -99,7 +107,8 @@ function facePlayer(mesh,name){
   const dx=player.position.x-mesh.position.x, dz=player.position.z-mesh.position.z;
   let idx=Math.round(Math.atan2(dx,dz)/(Math.PI/4))%8; if(idx<0)idx+=8;
   const map=[0,1,2,3,4,5,6,7];
-  if(mesh.userData.dir!==idx){ mesh.userData.dir=idx; mesh.material.map=npcDirs[name][map[idx]]; mesh.material.needsUpdate=true; }
+  if(mesh.userData.dir!==idx){ mesh.userData.dir=idx; mesh.material.map=npcDirs[name][map[idx]]; mesh.material.needsUpdate=true;
+    mesh.scale.x=DIR_ASPECT[name][idx]/mesh.userData.baseAspect; }
 }
 // tile textures: tatami floor overlay, capiz + shoji wall panels
 function tilePlane(path,w,h,x,y,z,ry=0,rx=0,repX=1,repY=1){
@@ -114,11 +123,11 @@ tilePlane('assets/tiles/shoji.png',3.4,2.6,-.6,2.7,-5.96,0,0,2,1);
 tilePlane('assets/tiles/banig.png',3,2.2,-6.96,2.5,1.5,Math.PI/2,0,1,1);
 tilePlane('assets/tiles/noren-indigo.png',2.2,1.4,6.96,3.1,-2,-Math.PI/2,0,1,1);
 // remaining prop sprites placed in room
-const propSpots=[['daruma',.55,6.5,1.5,-5.2],['ema-plaque',.6,-6.6,2.9,-1.2],['halo-halo',.5,-3.9,1.0,1.8],
-['tokkuri',.45,-4.9,.95,2.1],['palayok',.65,6.3,.45,-3.6],['crate',.8,-6.2,.45,4.4],
-['menu-board',.95,1.6,2.9,-5.9],['sake-barrel',.8,-6.1,.55,-5.2]];
-for(const [name,scale,x,y,z] of propSpots){
-  const sp=texSprite(`assets/props/${name}.png`,scale,.85); sp.position.set(x,y,z);
+const propSpots=[['daruma',.55,6.5,1.5,-5.2,.852],['ema-plaque',.6,-6.6,2.9,-1.2,.891],['halo-halo',.5,-3.9,1.0,1.8,.65],
+['tokkuri',.45,-4.9,.95,2.1,.826],['palayok',.65,6.3,.45,-3.6,.931],['crate',.8,-6.2,.45,4.4,1.227],
+['menu-board',.95,1.6,2.9,-5.9,.846],['sake-barrel',.8,-6.1,.55,-5.2,.891]];
+for(const [name,scale,x,y,z,aspect] of propSpots){
+  const sp=texSprite(`assets/props/${name}.png`,scale,aspect); sp.position.set(x,y,z);
 }
 // low-poly concept assets in room
 const lpCounter=LP.counter(); lpCounter.position.set(4.2,0,-5.2); scene.add(lpCounter);
@@ -160,19 +169,19 @@ const dummy=sprite((g,w,h)=>{
   g.fillStyle='#a33'; g.fillRect(w*.36,h*.4,w*.28,16);
 },256,340,1.9);
 dummy.position.set(0,1.25,-3.6);
-const afuSprite=texSprite('assets/characters/af-chan/south.png',2.35,.30);
+const afuSprite=texSprite('assets/characters/af-chan/south.png',2.35,.289);
 afuSprite.position.set(-4.4,1.18,-.4);
-const momSprite=texSprite('assets/characters/mom/south.png',1.9,.5);
+const momSprite=texSprite('assets/characters/mom/south.png',1.9,.393);
 momSprite.position.set(5.6,1.05,-4.2);
-const innkeeperSprite=texSprite('assets/characters/innkeeper/south.png',2.0,.56);
+const innkeeperSprite=texSprite('assets/characters/innkeeper/south.png',2.0,.427);
 innkeeperSprite.position.set(4.2,1.05,-4.9);
-const catSprite=texSprite('assets/characters/cat/south.png',.85,.8);
+const catSprite=texSprite('assets/characters/cat/south.png',.85,.565);
 catSprite.position.set(-5.6,.55,3.6);
 box(.18,1.7,1.5,0x8a6a3f,-6.7,1.25,-3);
-const maneki=texSprite('assets/props/maneki-neko.png',.7,.8); maneki.position.set(2.6,1.65,-5.1);
-const parol=texSprite('assets/props/parol-lantern.png',1.1,1); parol.position.set(-3,3.9,-2);
-const parol2=texSprite('assets/props/parol-lantern.png',.9,1); parol2.position.set(3.4,4.0,-3.4);
-const andon=texSprite('assets/props/andon-lantern.png',.8,.7); andon.position.set(-4.4,1.5,-1.5);
+const maneki=texSprite('assets/props/maneki-neko.png',.7,.767); maneki.position.set(2.6,1.65,-5.1);
+const parol=texSprite('assets/props/parol-lantern.png',1.1,.839); parol.position.set(-3,3.9,-2);
+const parol2=texSprite('assets/props/parol-lantern.png',.9,.839); parol2.position.set(3.4,4.0,-3.4);
+const andon=texSprite('assets/props/andon-lantern.png',.8,.722); andon.position.set(-4.4,1.5,-1.5);
 box(.16,2.2,1.3,0x3a2617,-6.75,1.1,1.5);
 
 const lantern=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),
