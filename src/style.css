@@ -31,3 +31,5 @@ button:active{transform:scale(.97)}
 #drawTitle{font-size:22px;font-weight:800;margin-bottom:10px}
 #drawCanvas{background:#f5e9d3;border-radius:10px;touch-action:none;max-width:82vw;height:auto}
 #drawHint{margin:8px 0;opacity:.9}
+
+#affection{background:linear-gradient(90deg,#e5638c,#ffb3c8);width:0%}#approval{background:linear-gradient(90deg,#7a9e43,#c5e08a);width:0%}
