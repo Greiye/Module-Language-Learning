@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.1.1
+- Fix direction call showing `undefined`: Start button click event was passed as the repeat argument.
+
 ## v0.1.0 — Vertical slice: tavern dummy
 - HD-2D tavern room in Three.js, responsive mouse + touch.
 - Haunted talking training dummy; Storm-style battle camera.

@@ -159,7 +159,7 @@ function interact(){
   player.position.set(0,1.05,.6);
   say('かかしだ。にほんごで たたかおう！','I am the scarecrow. Let us fight in Japanese! Dodge the direction I call.');
   speak('かかしだ。日本語で戦おう！');
-  choices([{label:'はじめる Start',fn:nextAttack},{label:'やめる Leave',fn:endBattle}]);
+  choices([{label:'はじめる Start',fn:()=>nextAttack()},{label:'やめる Leave',fn:endBattle}]);
 }
 function scaffold(d){
   const m=state.mastery[d.id];
