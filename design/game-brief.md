@@ -53,6 +53,6 @@ first. Pre-generated character TTS after validation.
 
 ## Status
 
-v0.1.1 live on GitHub Pages. Played by Michael 2026-12-20, HTML build
-confirmed working. Dodge timing and TTS feel unreported. Next slice
-v0.2.0 pending open planning questions.
+v0.2.1 live on GitHub Pages. Michael playtested 2026-12-20: "Feels
+fresh." Scoring fairness and TTS still unreported. Next slice v0.3.0
+Afu-chan + mom dialogue.

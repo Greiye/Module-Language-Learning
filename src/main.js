@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
+// v0.3.0 Afu-chan + mom. v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
 // Dodge QTE = comprehension. Riposte = production (reply > translate).
 const DIRECTIONS = [
   { id:'left',  kanji:'左', kana:'ひだり', romaji:'hidari', gloss:'left',       reply:'左ですね！', key:'ArrowLeft' },
@@ -103,6 +103,24 @@ const dummy=sprite((g,w,h)=>{
   g.fillStyle='#a33'; g.fillRect(w*.36,h*.4,w*.28,16);
 },256,340,1.9);
 dummy.position.set(0,1.25,-3.6);
+const afuSprite=sprite((g,w,h)=>{
+  g.fillStyle='#e5638c'; g.beginPath(); g.moveTo(w*.5,h*.36); g.lineTo(w*.76,h*.96); g.lineTo(w*.24,h*.96); g.fill();
+  g.fillStyle='#f2c49b'; g.beginPath(); g.arc(w*.5,h*.25,w*.16,0,7); g.fill();
+  g.fillStyle='#3a2418'; g.beginPath(); g.arc(w*.5,h*.2,w*.19,Math.PI*.95,Math.PI*2.05); g.fill();
+  g.fillRect(w*.3,h*.18,w*.09,h*.34); g.fillRect(w*.61,h*.18,w*.09,h*.34);
+  g.fillStyle='#241812'; g.beginPath(); g.arc(w*.44,h*.26,6,0,7); g.arc(w*.56,h*.26,6,0,7); g.fill();
+  g.strokeStyle='#a33'; g.lineWidth=5; g.beginPath(); g.arc(w*.5,h*.3,w*.07,.2,Math.PI-.2); g.stroke();
+},256,320,1.55);
+afuSprite.position.set(-4.4,1.05,-.4);
+const momSprite=sprite((g,w,h)=>{
+  g.fillStyle='#7a9e43'; g.beginPath(); g.moveTo(w*.5,h*.36); g.lineTo(w*.78,h*.96); g.lineTo(w*.22,h*.96); g.fill();
+  g.fillStyle='#f5e9d3'; g.fillRect(w*.36,h*.52,w*.28,h*.34);
+  g.fillStyle='#e8b98a'; g.beginPath(); g.arc(w*.5,h*.25,w*.16,0,7); g.fill();
+  g.fillStyle='#8a8a8a'; g.beginPath(); g.arc(w*.5,h*.13,w*.12,0,7); g.fill();
+  g.fillStyle='#241812'; g.beginPath(); g.arc(w*.44,h*.26,6,0,7); g.arc(w*.56,h*.26,6,0,7); g.fill();
+  g.strokeStyle='#7a4a3a'; g.lineWidth=5; g.beginPath(); g.arc(w*.5,h*.3,w*.06,.2,Math.PI-.2); g.stroke();
+},256,320,1.55);
+momSprite.position.set(5.6,1.05,-4.2);
 
 const lantern=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),
   new THREE.MeshBasicMaterial({color:0xffc978}));
@@ -192,7 +210,10 @@ function choices(list){
 }
 function nearDummy(){ return player.position.distanceTo(dummy.position)<2.6; }
 function interact(){
-  if(state.mode!=='explore'||!nearDummy()||state.busy) return;
+  if(state.mode!=='explore'||state.busy) return;
+  if(player.position.distanceTo(afuSprite.position)<2.4) return talkNpc('afu');
+  if(player.position.distanceTo(momSprite.position)<2.4) return talkNpc('mom');
+  if(!nearDummy()) return;
   state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars();
   for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x*1.45,.95,tb.z),900);
   moveTo(player,new THREE.Vector3(0,1.05,.6),600);
@@ -388,6 +409,102 @@ $('drawDone').addEventListener('click',()=>{
   $('subline').textContent=`${state.current.kanji} ${state.current.kana} = ${state.current.gloss} · grade ${r.grade} (${r.why}) · ${r.dmg} damage`;
 });
 
+
+// ---------- v0.3.0 Afu-chan + mom ----------
+const AFU=[
+ ['あ、来た！','Oh, you came!','あいたかった','I missed you','お会いできて光栄です'],
+ ['今日はどうだった？','How was today?','ありがとう、うれしい','Thanks, I am happy','ありがとうございます、嬉しいです'],
+ ['ねえ、見て','Hey, look','かわいいね','You are cute','可愛いですね'],
+ ['新しい服、どう？','New clothes, how are they?','きれいだね','You are beautiful','綺麗ですね'],
+ ['ずっとここにいたいな','I want to stay here forever','いっしょに いよう','Let us stay together','一緒にいましょう'],
+ ['手、寒い…','My hand is cold...','てを つないで いい？','Can I hold your hand?','手をつないでもよろしいですか？'],
+ ['大丈夫？顔色悪いよ','Are you okay? You look pale','だいじょうぶ、ありがとう','I am okay, thanks','大丈夫です、ありがとうございます'],
+ ['明日も来る？','Coming tomorrow too?','また あしたね','See you tomorrow','また明日お会いしましょう'],
+ ['無理してない？','You are not pushing yourself?','むりしないでね','Do not push yourself (to her)','ご無理なさらないでください'],
+ ['好き？','Do you like me?','すきだよ','I like you','好きです'],
+ ['キャンプ行きたいな','I want to go camping','いっしょに 行こう','Let us go together','一緒に行きましょう'],
+ ['今日楽しかった','Today was fun','ぼくも楽しかった','Me too, it was fun','私も楽しかったです'],
+];
+const MOM=[
+ ['いらっしゃい、どうぞ入って','Welcome, please come in','お邪魔します','I intrude (entering)','お邪魔するよ'],
+ ['ご飯できたわよ','Dinner is ready','いただきます','Before eating','いただくよ'],
+ ['味はどう？','How is the taste?','とてもおいしいです','It is very delicious','すごくうまい'],
+ ['これは煮物よ','This is nimono','作り方を教えていただけますか？','Could you teach me the recipe?','作り方教えて'],
+ ['おかわりは？','Seconds?','もう少し頂いてもいいですか？','May I have a little more?','もっとちょうだい'],
+ ['もう食べられない？','Cannot eat more?','もうお腹いっぱいです。ごちそうさまでした','I am full, thank you for the meal','もう無理、ごちそうさま'],
+ ['片付けは私がするわ','I will clean up','洗い物をさせてください','Please let me do the dishes','洗い物するよ'],
+ ['何か手伝う？','Need help with something?','何かお手伝いできることはありますか？','Is there anything I can help with?','何か手伝おうか？'],
+ ['重いでしょう','That must be heavy','お持ちします','I will carry that (humble)','持つよ'],
+ ['立ってないで座って','Do not stand, sit','どうぞお座りください','Please, have a seat (to her)','座って'],
+ ['最近どう？','How have you been?','いかがお過ごしですか？','How have you been? (respectful)','最近どう？'],
+ ['趣味は絵なの','My hobby is painting','素晴らしいですね','That is wonderful','すごいね'],
+ ['これ、私が作ったの','I made this','どなたが作られたんですか？','Who made this? (respectful)','誰が作ったの？'],
+ ['日本語、勉強してるの？','Studying Japanese?','日本語を勉強しています。まだ上手じゃありませんが、頑張ります','I am studying. Not good yet, but I will do my best','日本語勉強してる。まだ下手だけど頑張る'],
+ ['それは何て言うの？','How do you say that?','これは日本語で何と言いますか？','How do you say this in Japanese?','これは日本語で何て言うの？'],
+ ['もう帰るの？','Leaving already?','お邪魔しました、ありがとうございました','Thank you for having me (leaving)','じゃあね、ありがとう'],
+];
+const npcs={
+ afu:{name:'Afu-chan',data:AFU,meter:'affection',pitch:1.35,rate:.95,
+   good:'えへへ、うれしい！',bonk:'かたいよ〜！もっと普通に話して？',wrong:'え？どういうこと？'},
+ mom:{name:'お母さん',data:MOM,meter:'approval',pitch:.85,rate:.8,
+   good:'まあ、丁寧ね。嬉しいわ。',bonk:'あら…もう少し丁寧にね。',wrong:'あら、どういう意味かしら？'},
+};
+state.affection=0; state.approval=0; state.npc=null; state.npcIdx={afu:0,mom:0};
+function speakAs(text,npc){
+  try{ const u=new SpeechSynthesisUtterance(text); u.lang='ja-JP';
+    u.pitch=npc.pitch; u.rate=npc.rate;
+    const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('ja'));
+    if(v)u.voice=v; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }catch(e){}
+}
+function setMeters(){
+  $('affection').style.width=state.affection+'%';
+  $('approval').style.width=state.approval+'%';
+}
+function talkNpc(kind){
+  const npc=npcs[kind]; state.npc=kind; state.mode='talk'; state.phase='talk';
+  const i=state.npcIdx[kind]%npc.data.length;
+  const [line,sub,correct,gloss,register]=npc.data[i];
+  const others=shuffle(npc.data.filter((_,j)=>j!==i)).slice(0,2).map(x=>x[2]);
+  $('speaker').textContent=npc.name;
+  say(line,`${sub} · Reply: "${gloss}" · phrases unvalidated`);
+  speakAs(line,npc);
+  const sprite=kind==='afu'?afuSprite:momSprite;
+  tween(500,k=>{sprite.position.y=1.05+Math.abs(Math.sin(k*Math.PI*3))*.09;},
+    ()=>sprite.position.y=1.05);
+  choices(shuffle([
+    {label:correct,fn:()=>answerNpc('good')},
+    {label:register,fn:()=>answerNpc('bonk')},
+    {label:others[0],fn:()=>answerNpc('wrong')},
+    {label:others[1],fn:()=>answerNpc('wrong')},
+  ]));
+}
+function answerNpc(kind){
+  if(state.phase!=='talk') return;
+  state.phase=null;
+  const npc=npcs[state.npc];
+  const sprite=state.npc==='afu'?afuSprite:momSprite;
+  if(kind==='good'){
+    state[npc.meter]=clamp(state[npc.meter]+4,0,100);
+    burst(sprite.position.clone().add(new THREE.Vector3(0,.7,0)),
+      state.npc==='afu'?0xff8fb3:0xc5e08a,16);
+    tween(600,k=>{sprite.rotation.z=Math.sin(k*Math.PI)*.12;},()=>sprite.rotation.z=0);
+  }else if(kind==='bonk'){
+    state[npc.meter]=clamp(state[npc.meter]-2,0,100);
+    tween(600,k=>{sprite.rotation.z=Math.sin(k*Math.PI*4)*.09;},()=>sprite.rotation.z=0);
+  }
+  setMeters();
+  const [line,sub,correct,gloss]=npc.data[state.npcIdx[state.npc]%npc.data.length];
+  say(npc[kind],kind==='good'?`+4 ${npc.meter} · "${correct}" = ${gloss}`:
+    kind==='bonk'?`Register bonk −2. Say: 「${correct}」`:`No gain. Say: 「${correct}」= ${gloss}`);
+  speakAs(npc[kind],npc);
+  state.npcIdx[state.npc]++;
+  choices([{label:'つづける Continue',fn:()=>talkNpc(state.npc)},
+           {label:'酒場へ Back',fn:()=>{state.mode='explore';state.npc=null;
+             $('speaker').textContent='案山子 (かかし)';
+             $('dialogue').classList.add('hidden');}}]);
+}
+
 // ---------- Loop ----------
 const clock=new THREE.Clock();
 function tick(){
@@ -408,6 +525,8 @@ function tick(){
   dummy.position.y=1.25+Math.sin(t*1.6)*.05;
   dummy.lookAt(camera.position.x,dummy.position.y,camera.position.z);
   player.lookAt(camera.position.x,player.position.y,camera.position.z);
+  afuSprite.lookAt(camera.position.x,afuSprite.position.y,camera.position.z);
+  momSprite.lookAt(camera.position.x,momSprite.position.y,camera.position.z);
 
   if(state.mode==='explore'){
     let dx=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+stickVec.x;
@@ -416,7 +535,7 @@ function tick(){
     player.position.x=clamp(player.position.x+dx*dt*4.2,-6.2,6.2);
     player.position.z=clamp(player.position.z+dz*dt*4.2,-4.6,5.2);
     player.position.y=1.05+(len>.1?Math.abs(Math.sin(t*9))*.07:0);
-    $('prompt').classList.toggle('hidden',!nearDummy());
+    $('prompt').classList.toggle('hidden',!(nearDummy()||player.position.distanceTo(afuSprite.position)<2.4||player.position.distanceTo(momSprite.position)<2.4));
     camera.position.lerp(new THREE.Vector3(player.position.x*.55,5.6,player.position.z+8.2),.06);
     camera.lookAt(player.position.x*.7,1.1,player.position.z-2.4);
   }else{
@@ -434,4 +553,4 @@ function tick(){
     camera.position.y+=(Math.random()-.5)*shake*.35; }
   renderer.render(scene,camera);
 }
-setBars(); tick();
+setBars(); setMeters(); tick();
