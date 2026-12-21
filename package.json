@@ -1,1 +1,10 @@
-{"name":"module-language-learning","private":true,"scripts":{"check":"node --check src/main.js","start":"python3 -m http.server 8000"},"type":"module","version":"0.1.0"}
+{
+  "name": "module-language-learning",
+  "private": true,
+  "scripts": {
+    "check": "node --check src/main.js",
+    "start": "python3 -m http.server 8000"
+  },
+  "type": "module",
+  "version": "0.2.0"
+}
