@@ -324,7 +324,7 @@ function renderGhost(progress=1){
       stroke.forEach(([x,y],j)=> j?dctx.lineTo(x*W,y*W):dctx.moveTo(x*W,y*W));
       dctx.stroke();
       if(lvl===2){ dctx.fillStyle='#a33'; dctx.font='bold 20px sans-serif';
-        dctx.fillText(String(i+1),stroke[0][0]*W+10,stroke[0][1]*W-8); }
+        dctx.fillText(String(i+1),stroke[0][0]*W+10+(i%2)*22,stroke[0][1]*W-8-Math.floor(i/2)*4); }
     });
   }
   dctx.strokeStyle='#241812'; dctx.lineWidth=11; dctx.lineCap='round'; dctx.lineJoin='round';

@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.1
+- Fix overlapping stroke numbers on the draw ghost.
+
 ## v0.2.0
 - Kanji drawing strike after a correct reply: ghost + stroke numbers fading by mastery, S/A/B/C form grade, 15-35 damage, soft time bonus.
 - Animations 2-7: dodge/riposte motion, serious bonk feedback, idle life (breathing lantern, dust), battle-start ritual every fight with tables sliding back, kanji trail. Medium screen shake. Character animation lands with the v0.3 cast.
