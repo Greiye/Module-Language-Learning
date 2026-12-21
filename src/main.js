@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
+// v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
 // Dodge QTE = comprehension. Riposte = production (reply > translate).
 const DIRECTIONS = [
   { id:'left',  kanji:'左', kana:'ひだり', romaji:'hidari', gloss:'left',       reply:'左ですね！', key:'ArrowLeft' },
@@ -8,6 +8,12 @@ const DIRECTIONS = [
   { id:'up',    kanji:'上', kana:'うえ',   romaji:'ue',     gloss:'up / above', reply:'上ですね！', key:'ArrowUp' },
   { id:'down',  kanji:'下', kana:'した',   romaji:'shita',  gloss:'down / below',reply:'下ですね！', key:'ArrowDown' },
 ];
+const STROKES={
+ left:[[[.62,.12],[.38,.42]],[[.2,.4],[.82,.4]],[[.5,.4],[.5,.9]],[[.5,.62],[.28,.85]],[[.5,.62],[.74,.88]]],
+ right:[[[.2,.28],[.8,.28]],[[.5,.28],[.5,.55]],[[.3,.55],[.7,.55],[.7,.85],[.3,.85],[.3,.55]]],
+ up:[[[.5,.12],[.5,.88]],[[.22,.34],[.78,.34]],[[.18,.82],[.82,.82]]],
+ down:[[[.18,.2],[.82,.2]],[[.5,.2],[.5,.86]],[[.34,.66],[.5,.86],[.66,.66]]],
+};
 const state = {
   mode:'explore', playerHp:100, dummyHp:100,
   mastery:Object.fromEntries(DIRECTIONS.map(d=>[d.id,0])),
@@ -52,9 +58,10 @@ box(14,5,.4,0x8a6a4a,0,2.5,-6.2); box(.4,5,12,0x7d5f42,-7,2.5,0); box(.4,5,12,0x
 // beams, bar, tables, barrels, fireplace
 for(const x of[-5,0,5]) box(.35,5,.35,0x4a2f18,x,2.5,-5.9);
 box(5,1.15,1,0x5a3a1e,4.2,.58,-5.2); box(5.3,.14,1.25,0x8a5a30,4.2,1.22,-5.2);
+const tables=[];
 for(const [x,z] of [[-4.4,-1.5],[4.6,.8],[-4.8,2.8]]){
   const top=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,.14,20),mat(0x8a5a30));
-  top.position.set(x,.95,z); top.castShadow=top.receiveShadow=true; scene.add(top);
+  top.position.set(x,.95,z); top.castShadow=top.receiveShadow=true; scene.add(top); tables.push({top,x,z});
   box(.22,.95,.22,0x4a2f18,x,.48,z);
 }
 for(const [x,z] of [[6,-3.4],[5.2,-3.6],[-6.2,3.8]]){
@@ -97,6 +104,14 @@ const dummy=sprite((g,w,h)=>{
 },256,340,1.9);
 dummy.position.set(0,1.25,-3.6);
 
+const lantern=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),
+  new THREE.MeshBasicMaterial({color:0xffc978}));
+lantern.position.set(0,3.6,-1); scene.add(lantern);
+const dustGeo=new THREE.BufferGeometry();
+dustGeo.setAttribute('position',new THREE.BufferAttribute(
+  new Float32Array(Array.from({length:240},()=> (Math.random()-.5)*12)),3));
+const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xffe0b3,size:.035,transparent:true,opacity:.55}));
+dust.position.y=2; scene.add(dust);
 const keys={}; const stickVec={x:0,y:0};
 addEventListener('keydown',e=>{
   keys[e.key.toLowerCase()]=true;
@@ -135,6 +150,29 @@ function resize(){
 }
 addEventListener('resize',resize); resize();
 
+// ---------- Animation (items 2-7, procedural) ----------
+const tweens=[]; let shake=0;
+const ease=t=>1-Math.pow(1-t,3);
+function tween(dur,fn,done){ tweens.push({t0:performance.now(),dur,fn,done}); }
+function moveTo(obj,to,dur,done){
+  const from=obj.position.clone();
+  tween(dur,k=>obj.position.lerpVectors(from,to,ease(k)),done);
+}
+const particles=[];
+function burst(pos,color=0xc9a35f,n=26){
+  for(let i=0;i<n;i++){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(.06,.06,.06),
+      new THREE.MeshBasicMaterial({color}));
+    m.position.copy(pos);
+    m.userData.v=new THREE.Vector3((Math.random()-.5)*3,Math.random()*2.6,(Math.random()-.5)*3);
+    scene.add(m); particles.push({m,life:1});
+  }
+}
+function flash(obj,color=0xff4444){
+  const mat=obj.material; mat.color.set(color);
+  setTimeout(()=>mat.color.set(0xffffff),160);
+}
+
 // ---------- Game flow ----------
 function setBars(){
   $('playerHp').style.width=clamp(state.playerHp,0,100)+'%';
@@ -156,7 +194,10 @@ function nearDummy(){ return player.position.distanceTo(dummy.position)<2.6; }
 function interact(){
   if(state.mode!=='explore'||!nearDummy()||state.busy) return;
   state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars();
-  player.position.set(0,1.05,.6);
+  for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x*1.45,.95,tb.z),900);
+  moveTo(player,new THREE.Vector3(0,1.05,.6),600);
+  tween(900,k=>{ dummy.position.y=1.25+Math.sin(k*Math.PI)*.85; dummy.rotation.z=Math.sin(k*Math.PI*2)*.18; },
+    ()=>{dummy.rotation.z=0;});
   say('かかしだ。にほんごで たたかおう！','I am the scarecrow. Let us fight in Japanese! Dodge the direction I call.');
   speak('かかしだ。日本語で戦おう！');
   choices([{label:'はじめる Start',fn:()=>nextAttack()},{label:'やめる Leave',fn:endBattle}]);
@@ -186,13 +227,19 @@ function answerDodge(key){
   const d=state.current;
   if(key===d.key){
     state.mastery[d.id]++;
-    player.position.x=clamp(player.position.x+(d.id==='left'?-1.1:d.id==='right'?1.1:0),-2.4,2.4);
-    player.position.y=d.id==='up'?1.55:d.id==='down'?.65:1.05;
+    const tx=clamp(d.id==='left'?-1.2:d.id==='right'?1.2:0,-2.4,2.4);
+    const ty=d.id==='up'?1.6:d.id==='down'?.62:1.05;
+    tween(180,k=>{ player.position.x=tx*ease(k);
+      player.position.y=1.05+(ty-1.05)*ease(k)+Math.sin(k*Math.PI)*.22;
+      player.scale.y=1-Math.sin(k*Math.PI)*.12; },
+      ()=>{player.scale.y=1;});
     say('よけた！ こんどは へんじだ。','You dodged! Now riposte: reply in Japanese for more damage, translate for less.');
     speak('よけた！');
     setTimeout(riposte,650);
   }else{
-    state.playerHp-=12; setBars();
+    state.playerHp-=12; setBars(); shake=.35; flash(player);
+    tween(200,k=>{ dummy.rotation.z=-Math.sin(k*Math.PI)*.5; },()=>dummy.rotation.z=0);
+    moveTo(player,new THREE.Vector3(player.position.x,1.05,player.position.z+.6),220);
     say(`ぼん！ ${d.kanji}は「${d.gloss}」だ。`,'Bonk! Listen again, slower.');
     speak(d.kana,.55);
     setTimeout(()=>{player.position.y=1.05;nextAttack(d);},1300);
@@ -202,8 +249,8 @@ function riposte(){
   const d=state.current, others=shuffle(DIRECTIONS.filter(x=>x.id!==d.id));
   state.phase='riposte'; state.busy=false;
   const opts=shuffle([
-    {label:d.reply,dmg:'Reply · 25 damage',fn:()=>hit(25,true)},
-    {label:others[0].reply,dmg:'Reply · 25 damage',fn:()=>hit(0,false)},
+    {label:d.reply,dmg:'Reply · then draw, 15-35 damage',fn:()=>startDraw()},
+    {label:others[0].reply,dmg:'Reply · then draw, 15-35 damage',fn:()=>hit(0,false)},
     {label:`"${d.gloss}"`,dmg:'Translate · 15 damage',fn:()=>hit(15,true)},
     {label:`"${others[1].gloss}"`,dmg:'Translate · 15 damage',fn:()=>hit(0,false)},
   ]);
@@ -215,8 +262,12 @@ function hit(dmg,correct){
   const d=state.current;
   if(correct){
     state.dummyHp-=dmg; state.mastery[d.id]++;
-    dummy.rotation.z=.28; setTimeout(()=>dummy.rotation.z=0,260);
-    say(dmg===25?'いい へんじだ！':'あたった！',`${d.kanji} ${d.kana} = ${d.gloss} · ${dmg} damage`);
+    shake=dmg>=25?.5:.3; flash(dummy,0xffe08a);
+    burst(dummy.position.clone().add(new THREE.Vector3(0,.3,0)));
+    tween(320,k=>{ dummy.rotation.z=Math.sin(k*Math.PI)*.34;
+      dummy.position.z=-3.6-Math.sin(k*Math.PI)*.35; },
+      ()=>{dummy.rotation.z=0;dummy.position.z=-3.6;});
+    say(dmg>=25?'いい へんじだ！':'あたった！',`${d.kanji} ${d.kana} = ${d.gloss} · ${dmg} damage`);
     speak(d.reply);
   }else{
     state.playerHp-=8;
@@ -241,6 +292,7 @@ function lose(){
 }
 function endBattle(){
   state.mode='explore'; state.phase=null;
+  for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x,.95,tb.z),700);
   $('dialogue').classList.add('hidden'); $('timerWrap').classList.add('hidden');
   player.position.set(0,1.05,1.2);
 }
@@ -254,12 +306,105 @@ function showNotebook(){
   $('notebook').classList.remove('hidden');
 }
 
+
+// ---------- Kanji drawing strike (v0.2, item 7) ----------
+const drawCanvas=$('drawCanvas'), dctx=drawCanvas.getContext('2d');
+let drawn=[], drawing=false, drawStart=0;
+function ghostLevel(d){ const m=state.mastery[d.id]; return m>=5?0:m>=3?1:2; }
+function renderGhost(progress=1){
+  const d=state.current, lvl=ghostLevel(d), W=drawCanvas.width;
+  dctx.clearRect(0,0,W,W);
+  dctx.strokeStyle='#00000018'; dctx.lineWidth=1;
+  dctx.beginPath(); dctx.moveTo(W/2,0); dctx.lineTo(W/2,W); dctx.moveTo(0,W/2); dctx.lineTo(W,W/2); dctx.stroke();
+  if(lvl>0){
+    dctx.strokeStyle='rgba(90,58,30,.35)'; dctx.lineWidth=13; dctx.lineCap='round'; dctx.lineJoin='round';
+    STROKES[d.id].forEach((stroke,i)=>{
+      if(i/STROKES[d.id].length>progress) return;
+      dctx.beginPath();
+      stroke.forEach(([x,y],j)=> j?dctx.lineTo(x*W,y*W):dctx.moveTo(x*W,y*W));
+      dctx.stroke();
+      if(lvl===2){ dctx.fillStyle='#a33'; dctx.font='bold 20px sans-serif';
+        dctx.fillText(String(i+1),stroke[0][0]*W+10,stroke[0][1]*W-8); }
+    });
+  }
+  dctx.strokeStyle='#241812'; dctx.lineWidth=11; dctx.lineCap='round'; dctx.lineJoin='round';
+  for(const stroke of drawn){
+    dctx.beginPath();
+    stroke.forEach(([x,y],j)=> j?dctx.lineTo(x*W,y*W):dctx.moveTo(x*W,y*W));
+    dctx.stroke();
+  }
+}
+function startDraw(){
+  if(state.phase!=='riposte'||state.busy) return;
+  state.busy=true; state.phase='draw'; drawn=[]; drawStart=performance.now();
+  const d=state.current;
+  say(`書け！ ${d.kanji}`,'Draw it. Stroke order matters. Faster draw, harder strike.');
+  speak('書け！');
+  choices([]);
+  $('drawPanel').classList.remove('hidden');
+  $('drawHint').textContent=ghostLevel(d)===2?'Trace the ghost, follow the numbers':
+    ghostLevel(d)===1?'Ghost only':'From memory';
+  const t0=performance.now();
+  (function demo(){
+    const k=(performance.now()-t0)/1100;
+    if(state.phase!=='draw') return;
+    renderGhost(Math.min(k,1));
+    if(k<1) requestAnimationFrame(demo);
+  })();
+}
+function canvasPoint(e){
+  const r=drawCanvas.getBoundingClientRect();
+  return [clamp((e.clientX-r.left)/r.width,0,1),clamp((e.clientY-r.top)/r.height,0,1)];
+}
+drawCanvas.addEventListener('pointerdown',e=>{drawing=true;drawn.push([canvasPoint(e)]);
+  drawCanvas.setPointerCapture(e.pointerId);});
+drawCanvas.addEventListener('pointermove',e=>{ if(!drawing) return;
+  drawn[drawn.length-1].push(canvasPoint(e)); renderGhost(1); });
+drawCanvas.addEventListener('pointerup',()=>{drawing=false;renderGhost(1);});
+function scoreDraw(){
+  const d=state.current, ref=STROKES[d.id];
+  if(drawn.length!==ref.length) return {grade:'C',dmg:15,why:`${drawn.length}/${ref.length} strokes`};
+  let err=0;
+  ref.forEach((stroke,i)=>{
+    const a=stroke[0], b=stroke[stroke.length-1];
+    const da=drawn[i][0], db=drawn[i][drawn[i].length-1];
+    err+=Math.hypot(a[0]-da[0],a[1]-da[1])+Math.hypot(b[0]-db[0],b[1]-db[1]);
+  });
+  err/=ref.length;
+  const secs=(performance.now()-drawStart)/1000;
+  const timeBonus=clamp(1-(secs-4)/14,0,1)*5;
+  if(err<.16) return {grade:'S',dmg:Math.round(30+timeBonus),why:'clean form'};
+  if(err<.3)  return {grade:'A',dmg:Math.round(25+timeBonus),why:'good form'};
+  if(err<.48) return {grade:'B',dmg:20,why:'rough form'};
+  return {grade:'C',dmg:15,why:'sloppy, still hits'};
+}
+$('drawDone').addEventListener('click',()=>{
+  if(state.phase!=='draw') return;
+  const r=scoreDraw();
+  $('drawPanel').classList.add('hidden');
+  state.phase='riposte'; state.busy=false;
+  say(`${r.grade}！`,'');
+  hit(r.dmg,true);
+  $('subline').textContent=`${state.current.kanji} ${state.current.kana} = ${state.current.gloss} · grade ${r.grade} (${r.why}) · ${r.dmg} damage`;
+});
+
 // ---------- Loop ----------
 const clock=new THREE.Clock();
 function tick(){
   requestAnimationFrame(tick);
   const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime;
   flame.scale.y=1+Math.sin(t*11)*.18; fire.intensity=55+Math.sin(t*9)*10;
+  lantern.position.x=Math.sin(t*.9)*.35; lantern.rotation.z=Math.sin(t*.9)*.2;
+  dust.rotation.y=t*.015; dust.position.y=2+Math.sin(t*.4)*.15;
+  player.scale.y*=1; // breathing applied below in explore/battle base
+  for(let i=tweens.length-1;i>=0;i--){ const tw=tweens[i];
+    const k=clamp((performance.now()-tw.t0)/tw.dur,0,1); tw.fn(k);
+    if(k>=1){ tweens.splice(i,1); tw.done&&tw.done(); } }
+  for(let i=particles.length-1;i>=0;i--){ const pt=particles[i];
+    pt.life-=dt*1.4; pt.m.position.addScaledVector(pt.m.userData.v,dt);
+    pt.m.userData.v.y-=6*dt; pt.m.rotation.x+=dt*7;
+    if(pt.life<=0){ scene.remove(pt.m); particles.splice(i,1); } }
+  if(shake>0) shake=Math.max(0,shake-dt*1.6);
   dummy.position.y=1.25+Math.sin(t*1.6)*.05;
   dummy.lookAt(camera.position.x,dummy.position.y,camera.position.z);
   player.lookAt(camera.position.x,player.position.y,camera.position.z);
@@ -285,6 +430,8 @@ function tick(){
       if(left<=0) answerDodge('timeout');
     }
   }
+  if(shake>0){ camera.position.x+=(Math.random()-.5)*shake*.35;
+    camera.position.y+=(Math.random()-.5)*shake*.35; }
   renderer.render(scene,camera);
 }
 setBars(); tick();

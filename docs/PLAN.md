@@ -352,3 +352,38 @@ Listen to Japanese songs, understand the lyrics, put that into the game.
 - Review debt kills fun → hard daily new-item cap, reviews disguised as play.
 - STT frustration → speaking always optional, never gates progress.
 - AI Japanese errors → curated corpus only, AI constrained + validated.
+
+### Animation plan (2026-12-20, Michael)
+
+Sprites are static canvas drawings; animation is what sells telegraphs,
+bonks, and character. Priority order:
+1. **Dummy telegraph lean** — dummy leans/raises arm toward the called
+   direction; lean fades as mastery rises (scaffold fade in animation).
+   This is a learning mechanic, not decoration.
+2. **Player dodge/riposte motion** — slide/hop in dodged direction, sword
+   swing arc on riposte, hit-stop + screen shake scaled by damage
+   (reply 25 shakes more than translate 15).
+3. **Bonk feedback** — dummy arm swing, player flash + knockback, straw
+   particles.
+4. **Idle life** — dummy sway/bob (exists), player breathing, fireplace
+   flicker (exists), dust motes, lantern sway.
+5. **Character animation** — Afu-chan/mom idle, talk bounce, reaction
+   faces (pleased/correcting) tied to register bonks; cat tail/ear flicks.
+6. **Transitions** — battle start ritual: dummy hops off stand, tables
+   slide back, camera swings to arena. Cellar door creak + light spill.
+7. **Kanji strike (v0.2)** — drawn stroke becomes the sword trail; stroke
+   order animates along the slash path.
+Tech: procedural transform animation (lean, squash, arc) in Three.js first;
+sprite-sheet frames later if needed. Frame data tied to QTE windows so
+animation timing *is* the difficulty dial.
+
+Selected 2026-12-20: animations 2–7 (dodge/riposte motion, bonk feedback,
+idle life, character animation, transitions, kanji strike trail).
+Item 1 (dummy telegraph lean) not selected.
+
+v0.2 planning (2026-12-20): Q2 stroke guidance selected — ghost outline +
+stroke-order numbers at low mastery, fading to ghost only, then blank
+canvas from memory. Guidance fade is part of the animation changes:
+ghost strokes animate in order as the demonstration before the player draws.
+Other v0.2 questions (draw timing, scoring, timer, kanji set, animation
+order, Afu-chan/mom timing) still open.
