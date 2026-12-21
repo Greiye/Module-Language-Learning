@@ -1,0 +1,27 @@
+# Module-Language-Learning
+
+Learn Japanese by fighting through Artheria. Immersion-first language
+learning module: comprehensible input (i+1) + output + feedback + spaced
+repetition, disguised as an RPG.
+
+**Current version: v0.1.0** — vertical slice. HD-2D tavern room (Three.js,
+responsive mouse + touch) with a haunted talking training dummy.
+
+- Explore the tavern (WASD / arrows / touch stick), talk to the dummy (E).
+- Battle camera shifts Storm-style behind you.
+- **Dodge QTE = comprehension**: the dummy calls a direction in Japanese
+  （左・右・上・下）; dodge correctly to prove you understood.
+- **Riposte = production**: reply in Japanese for 25 damage, translate
+  for 15.
+- Wrong = bonk + slower repeat with gloss. No softlock.
+- Scaffold fades with mastery: kanji + kana + romaji → kanji + kana → kanji.
+- Notebook tracks words and mastery. Session-only for now.
+
+Run: serve this folder statically, e.g. `python3 -m http.server 8000`,
+then open http://localhost:8000
+
+Roadmap, design, phrase sets (Afu-chan, girlfriend's mom / grandma, keigo),
+and versioning: [docs/PLAN.md](docs/PLAN.md)
+
+Assets: procedural canvas sprites and Three.js geometry — no external
+asset files. Three.js via CDN (unpkg).

@@ -347,6 +347,8 @@ Listen to Japanese songs, understand the lyrics, put that into the game.
 - Difficulty: start with slow, clear vocals and high-frequency words;
   scaffold fades romaji → kana → kanji as with all text.
 
+## Risks
+
 - Authoring cost is the real boss (LAGA: 2h story → 5–10h learning). Mitigate:
   exercises/telegraphs generated from tagged dialogue, not hand-written.
 - Review debt kills fun → hard daily new-item cap, reviews disguised as play.
