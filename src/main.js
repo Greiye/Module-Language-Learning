@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// v0.3.0 Afu-chan + mom. v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
+// v0.3.2 in-game recorder. v0.3.0 Afu-chan + mom. v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
 // Dodge QTE = comprehension. Riposte = production (reply > translate).
 const DIRECTIONS = [
   { id:'left',  kanji:'左', kana:'ひだり', romaji:'hidari', gloss:'left',       reply:'左ですね！', key:'ArrowLeft' },
@@ -557,4 +557,24 @@ function tick(){
     camera.position.y+=(Math.random()-.5)*shake*.35; }
   renderer.render(scene,camera);
 }
+// In-game recorder: canvas capture to WebM, downloads locally.
+let recorder=null, recChunks=[];
+$('recordBtn').addEventListener('click',()=>{
+  if(recorder){ recorder.stop(); return; }
+  try{
+    const stream=canvas.captureStream(30);
+    recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
+    recChunks=[];
+    recorder.ondataavailable=e=>e.data.size&&recChunks.push(e.data);
+    recorder.onstop=()=>{
+      const blob=new Blob(recChunks,{type:'video/webm'});
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download='tavern-dummy-clip.webm'; a.click();
+      recorder=null; $('recordBtn').textContent='● Record';
+    };
+    recorder.start();
+    $('recordBtn').textContent='■ Stop';
+  }catch(e){ $('recordBtn').textContent='Record unsupported'; }
+});
 setBars(); setMeters(); tick();
