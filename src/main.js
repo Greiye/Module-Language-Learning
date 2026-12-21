@@ -535,7 +535,11 @@ function tick(){
     player.position.x=clamp(player.position.x+dx*dt*4.2,-6.2,6.2);
     player.position.z=clamp(player.position.z+dz*dt*4.2,-4.6,5.2);
     player.position.y=1.05+(len>.1?Math.abs(Math.sin(t*9))*.07:0);
-    $('prompt').classList.toggle('hidden',!(nearDummy()||player.position.distanceTo(afuSprite.position)<2.4||player.position.distanceTo(momSprite.position)<2.4));
+    const nearWho=player.position.distanceTo(afuSprite.position)<2.4?'Afu-chan と話す':
+      player.position.distanceTo(momSprite.position)<2.4?'お母さんと話す':
+      nearDummy()?'案山子と話す Talk to the dummy':null;
+    $('prompt').textContent=nearWho?`E / Tap — ${nearWho}`:'';
+    $('prompt').classList.toggle('hidden',!nearWho);
     camera.position.lerp(new THREE.Vector3(player.position.x*.55,5.6,player.position.z+8.2),.06);
     camera.lookAt(player.position.x*.7,1.1,player.position.z-2.4);
   }else{

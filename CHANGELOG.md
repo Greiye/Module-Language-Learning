@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.3.1
+- Talk prompt names the nearest NPC.
+
 ## v0.3.0
 - Afu-chan (12 casual phrases, affection meter) and mom (16 respectful phrases, approval meter) in tavern corners. Register bonks, reaction animation, pitch-shifted TTS. Phrases marked unvalidated pending native check.
 
