@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.3.2
+- In-game recorder: Record button captures canvas to WebM and downloads the clip.
+
 ## v0.3.1
 - Talk prompt names the nearest NPC.
 
