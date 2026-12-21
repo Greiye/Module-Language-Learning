@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import * as LP from './lowpoly.js';
 
-// v0.3.2 in-game recorder. v0.3.0 Af-chan + mom. v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
+// v0.5.0 generated art assets. v0.4.0 room build-outs. v0.3.2 recorder. v0.3.0 Af-chan + mom. v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
 // Dodge QTE = comprehension. Riposte = production (reply > translate).
 const DIRECTIONS = [
   { id:'left',  kanji:'左', kana:'ひだり', romaji:'hidari', gloss:'left',       reply:'左ですね！', key:'ArrowLeft' },
@@ -82,6 +83,64 @@ function sprite(draw,w=256,h=320,scale=1.7){
     new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
   m.castShadow=true; scene.add(m); return m;
 }
+const texLoader=new THREE.TextureLoader();
+function texSprite(path,scale=1.7,aspect=.62){
+  const tex=texLoader.load(path); tex.colorSpace=THREE.SRGBColorSpace; tex.magFilter=THREE.NearestFilter;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(scale*aspect,scale),
+    new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,alphaTest:.08}));
+  scene.add(m); return m;
+}
+const DIRS=['south','southeast','east','northeast','north','northwest','west','southwest'];
+function dirTextures(name){ return DIRS.map(d=>{ const t=texLoader.load(`assets/characters/${name}/${d}.png`);
+  t.colorSpace=THREE.SRGBColorSpace; t.magFilter=THREE.NearestFilter; return t; }); }
+const npcDirs={};
+function facePlayer(mesh,name){
+  if(!npcDirs[name]) npcDirs[name]=dirTextures(name);
+  const dx=player.position.x-mesh.position.x, dz=player.position.z-mesh.position.z;
+  let idx=Math.round(Math.atan2(dx,dz)/(Math.PI/4))%8; if(idx<0)idx+=8;
+  const map=[0,1,2,3,4,5,6,7];
+  if(mesh.userData.dir!==idx){ mesh.userData.dir=idx; mesh.material.map=npcDirs[name][map[idx]]; mesh.material.needsUpdate=true; }
+}
+// tile textures: tatami floor overlay, capiz + shoji wall panels
+function tilePlane(path,w,h,x,y,z,ry=0,rx=0,repX=1,repY=1){
+  const t=texLoader.load(path); t.colorSpace=THREE.SRGBColorSpace;
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(repX,repY);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.9}));
+  m.position.set(x,y,z); m.rotation.y=ry; m.rotation.x=rx; scene.add(m); return m;
+}
+tilePlane('assets/tiles/tatami.png',14,12,0,.015,0,0,-Math.PI/2,7,6);
+tilePlane('assets/tiles/capiz-window.png',4.4,2.6,-4.6,2.7,-5.96,0,0,2,1);
+tilePlane('assets/tiles/shoji.png',3.4,2.6,-.6,2.7,-5.96,0,0,2,1);
+tilePlane('assets/tiles/banig.png',3,2.2,-6.96,2.5,1.5,Math.PI/2,0,1,1);
+tilePlane('assets/tiles/noren-indigo.png',2.2,1.4,6.96,3.1,-2,-Math.PI/2,0,1,1);
+// remaining prop sprites placed in room
+const propSpots=[['daruma',.55,6.5,1.5,-5.2],['ema-plaque',.6,-6.6,2.9,-1.2],['halo-halo',.5,-3.9,1.0,1.8],
+['tokkuri',.45,-4.9,.95,2.1],['palayok',.65,6.3,.45,-3.6],['crate',.8,-6.2,.45,4.4],
+['menu-board',.95,1.6,2.9,-5.9],['sake-barrel',.8,-6.1,.55,-5.2]];
+for(const [name,scale,x,y,z] of propSpots){
+  const sp=texSprite(`assets/props/${name}.png`,scale,.85); sp.position.set(x,y,z);
+}
+// low-poly concept assets in room
+const lpCounter=LP.counter(); lpCounter.position.set(4.2,0,-5.2); scene.add(lpCounter);
+const lpNoren=LP.noren(); lpNoren.position.set(4.2,3.6,-4.55); scene.add(lpNoren);
+const lpParol=LP.parolLantern(); lpParol.position.set(-3,3.7,-2); scene.add(lpParol);
+const lpParol2=LP.parolLantern(); lpParol2.position.set(2.6,3.9,-3.2); lpParol2.scale.setScalar(.8); scene.add(lpParol2);
+const lpAndon=LP.andonLantern(); lpAndon.position.set(-4.4,1.15,-1.5); scene.add(lpAndon);
+const lpBarrel=LP.sakeBarrel(); lpBarrel.position.set(6.1,0,-4.6); scene.add(lpBarrel);
+const lpBarrel2=LP.sakeBarrel(); lpBarrel2.position.set(5.2,0,-4.8); lpBarrel2.scale.setScalar(.85); scene.add(lpBarrel2);
+const lpTable=LP.lowTable(); lpTable.position.set(-4.4,0,1.8); scene.add(lpTable);
+const lpStool=LP.stool(); lpStool.position.set(3.2,0,-4.1); scene.add(lpStool);
+const lpStool2=LP.stool(); lpStool2.position.set(5.2,0,-4.1); scene.add(lpStool2);
+const lpFire=LP.fireplace(); lpFire.position.set(-5.7,0,-5.55); scene.add(lpFire);
+const lpBoard=LP.noticeBoard(); lpBoard.position.set(-6.68,1.7,-3); lpBoard.rotation.y=Math.PI/2; scene.add(lpBoard);
+const lpBilao=LP.bilao(); lpBilao.position.set(-4.4,.62,1.8); scene.add(lpBilao);
+const lpManeki=LP.manekiNeko(); lpManeki.position.set(2.6,1.24,-5.1); lpManeki.scale.setScalar(.62); scene.add(lpManeki);
+const lpFloor=LP.tatamiFloor(); lpFloor.position.y=.02; scene.add(lpFloor);
+// backdrop plate + tatami floor texture
+const plateTex=texLoader.load('assets/scene/tavern-plate.jpg'); plateTex.colorSpace=THREE.SRGBColorSpace;
+const plate=new THREE.Mesh(new THREE.PlaneGeometry(15,8.4),
+  new THREE.MeshBasicMaterial({map:plateTex}));
+plate.position.set(0,3.4,-6.05); scene.add(plate);
 const player=sprite((g,w,h)=>{
   g.fillStyle='#2e4a6b'; g.beginPath(); g.moveTo(w*.5,h*.34); g.lineTo(w*.78,h*.96); g.lineTo(w*.22,h*.96); g.fill();
   g.fillStyle='#e8b98a'; g.beginPath(); g.arc(w*.5,h*.24,w*.17,0,7); g.fill();
@@ -94,8 +153,6 @@ const dummy=sprite((g,w,h)=>{
   g.beginPath(); g.moveTo(w*.5,h*.12); g.lineTo(w*.5,h*.97); g.stroke();
   g.beginPath(); g.moveTo(w*.08,h*.4); g.lineTo(w*.92,h*.4); g.stroke();
   g.fillStyle='#c9a35f'; g.beginPath(); g.ellipse(w*.5,h*.48,w*.27,h*.24,0,0,7); g.fill();
-  g.strokeStyle='#8a6a3f'; g.lineWidth=6;
-  for(let i=-2;i<3;i++){g.beginPath();g.moveTo(w*(.5+i*.1),h*.27);g.lineTo(w*(.5+i*.1),h*.69);g.stroke();}
   g.fillStyle='#e3c98f'; g.beginPath(); g.arc(w*.5,h*.15,w*.19,0,7); g.fill();
   g.fillStyle='#3a2617'; g.beginPath(); g.ellipse(w*.5,h*.05,w*.34,h*.07,0,0,7); g.fill();
   g.fillStyle='#241812'; g.beginPath(); g.arc(w*.43,h*.14,7,0,7); g.arc(w*.57,h*.14,7,0,7); g.fill();
@@ -103,24 +160,20 @@ const dummy=sprite((g,w,h)=>{
   g.fillStyle='#a33'; g.fillRect(w*.36,h*.4,w*.28,16);
 },256,340,1.9);
 dummy.position.set(0,1.25,-3.6);
-const afuSprite=sprite((g,w,h)=>{
-  g.fillStyle='#e5638c'; g.beginPath(); g.moveTo(w*.5,h*.36); g.lineTo(w*.76,h*.96); g.lineTo(w*.24,h*.96); g.fill();
-  g.fillStyle='#f2c49b'; g.beginPath(); g.arc(w*.5,h*.25,w*.16,0,7); g.fill();
-  g.fillStyle='#3a2418'; g.beginPath(); g.arc(w*.5,h*.2,w*.19,Math.PI*.95,Math.PI*2.05); g.fill();
-  g.fillRect(w*.3,h*.18,w*.09,h*.34); g.fillRect(w*.61,h*.18,w*.09,h*.34);
-  g.fillStyle='#241812'; g.beginPath(); g.arc(w*.44,h*.26,6,0,7); g.arc(w*.56,h*.26,6,0,7); g.fill();
-  g.strokeStyle='#a33'; g.lineWidth=5; g.beginPath(); g.arc(w*.5,h*.3,w*.07,.2,Math.PI-.2); g.stroke();
-},256,320,1.55);
-afuSprite.position.set(-4.4,1.05,-.4);
-const momSprite=sprite((g,w,h)=>{
-  g.fillStyle='#7a9e43'; g.beginPath(); g.moveTo(w*.5,h*.36); g.lineTo(w*.78,h*.96); g.lineTo(w*.22,h*.96); g.fill();
-  g.fillStyle='#f5e9d3'; g.fillRect(w*.36,h*.52,w*.28,h*.34);
-  g.fillStyle='#e8b98a'; g.beginPath(); g.arc(w*.5,h*.25,w*.16,0,7); g.fill();
-  g.fillStyle='#8a8a8a'; g.beginPath(); g.arc(w*.5,h*.13,w*.12,0,7); g.fill();
-  g.fillStyle='#241812'; g.beginPath(); g.arc(w*.44,h*.26,6,0,7); g.arc(w*.56,h*.26,6,0,7); g.fill();
-  g.strokeStyle='#7a4a3a'; g.lineWidth=5; g.beginPath(); g.arc(w*.5,h*.3,w*.06,.2,Math.PI-.2); g.stroke();
-},256,320,1.55);
+const afuSprite=texSprite('assets/characters/af-chan/south.png',2.35,.30);
+afuSprite.position.set(-4.4,1.18,-.4);
+const momSprite=texSprite('assets/characters/mom/south.png',1.9,.5);
 momSprite.position.set(5.6,1.05,-4.2);
+const innkeeperSprite=texSprite('assets/characters/innkeeper/south.png',2.0,.56);
+innkeeperSprite.position.set(4.2,1.05,-4.9);
+const catSprite=texSprite('assets/characters/cat/south.png',.85,.8);
+catSprite.position.set(-5.6,.55,3.6);
+box(.18,1.7,1.5,0x8a6a3f,-6.7,1.25,-3);
+const maneki=texSprite('assets/props/maneki-neko.png',.7,.8); maneki.position.set(2.6,1.65,-5.1);
+const parol=texSprite('assets/props/parol-lantern.png',1.1,1); parol.position.set(-3,3.9,-2);
+const parol2=texSprite('assets/props/parol-lantern.png',.9,1); parol2.position.set(3.4,4.0,-3.4);
+const andon=texSprite('assets/props/andon-lantern.png',.8,.7); andon.position.set(-4.4,1.5,-1.5);
+box(.16,2.2,1.3,0x3a2617,-6.75,1.1,1.5);
 
 const lantern=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),
   new THREE.MeshBasicMaterial({color:0xffc978}));
@@ -213,6 +266,7 @@ function interact(){
   if(state.mode!=='explore'||state.busy) return;
   if(player.position.distanceTo(afuSprite.position)<2.4) return talkNpc('afu');
   if(player.position.distanceTo(momSprite.position)<2.4) return talkNpc('mom');
+  const ex=nearestExaminable(); if(ex) return ex.run();
   if(!nearDummy()) return;
   state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars();
   for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x*1.45,.95,tb.z),900);
@@ -322,6 +376,7 @@ function showNotebook(){
     <div class="word"><b>${d.kanji}</b><span>${d.kana} · ${d.romaji}</span>
     <span>${state.seen.has(d.id)?d.gloss:'??? — meet it in battle'}</span>
     <span>Mastery ${state.mastery[d.id]}</span></div>`).join('')
+    +VOCAB.map(v=>`<div class="word"><b>${v[0]}</b><span>${v[1]}</span><span>${state.vocab.has(v[0])?v[2]:'??? — find it in the tavern'}</span></div>`).join('')
     +`<div class="word"><b>何と言いますか</b><span>nan to iimasu ka</span>
       <span>How do you say it? — これは日本語で何と言いますか？</span></div>`;
   $('notebook').classList.remove('hidden');
@@ -505,6 +560,90 @@ function answerNpc(kind){
              $('dialogue').classList.add('hidden');}}]);
 }
 
+
+// ---------- v0.4.0 room build-outs ----------
+const VOCAB=[
+ ['酒','さけ','sake / alcohol'],['水','みず','water'],['猫','ねこ','cat'],
+ ['店','みせ','shop'],['魚','さかな','fish'],['肉','にく','meat'],
+ ['飯','めし','meal / rice'],['金','かね','money'],
+];
+state.vocab=new Set(); state.questDone=false;
+const examinables=[
+ {id:'board',pos:new THREE.Vector3(-6.4,1.2,-3),label:'掲示板を読む Read notice board',
+  run(){ state.mode='talk'; state.phase='board'; $('speaker').textContent='掲示板';
+    say('「猫を探しています。魚をください。」','Notice: "Looking for a cat. Please bring fish." Read it right to unlock the quest.');
+    choices(shuffle([
+      {label:'Cat lost, bring fish',fn:()=>{state.questDone=true;state.vocab.add('猫');state.vocab.add('魚');
+        say('クエスト開始！','Quest unlocked: find the tavern cat, it wants fish. 猫・魚 added to notebook.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'Shop closed, bring money',fn:()=>{say('ちがう…','Wrong reading. 猫 = cat, 魚 = fish.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'Sake for sale, cheap',fn:()=>{say('ちがう…','Wrong reading. 探しています = looking for.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+    ])); }},
+ {id:'innkeeper',pos:new THREE.Vector3(4.2,1.05,-4.4),label:'店主と話す Talk to innkeeper',
+  run(){ state.mode='talk'; state.phase='inn'; $('speaker').textContent='店主';
+    say('いらっしゃい。何にしますか？','Welcome. What will you have? The menu is underspecified on purpose: ask a clarification question.');
+    choices(shuffle([
+      {label:'魚はありますか？ (Do you have fish?)',fn:()=>{state.vocab.add('魚');
+        say('ありますよ。どうぞ。','We do. Here you are. Fish obtained for the cat.');
+        state.hasFish=true; choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'水をください (Water please)',fn:()=>{state.vocab.add('水');
+        say('はい、水です。','Here is water. 水 added to notebook.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'酒をください (Sake please)',fn:()=>{state.vocab.add('酒');
+        say('はい、酒です。飲み過ぎ注意。','Sake. Careful not to overdo it. 酒 added.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'何がおすすめですか？ (What do you recommend?)',fn:()=>{state.vocab.add('店');
+        say('今日は魚がおすすめです。','Fish today. 店 added to notebook.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+    ])); }},
+ {id:'cat',pos:new THREE.Vector3(-5.6,.55,3.6),label:'猫と話す Talk to cat',
+  run(){ state.mode='talk'; state.phase='cat'; $('speaker').textContent='猫';
+    say('にゃあ…','The cat stares. It only responds to correct Japanese.');
+    choices(shuffle([
+      {label:'魚、どうぞ (Fish, here you go)',fn:()=>{
+        if(state.hasFish){ state.vocab.add('猫');
+          say('にゃーん！ごろごろ…','Purring. Quest complete. The cat approves of your Japanese.');
+          burst(catSprite.position.clone().add(new THREE.Vector3(0,.6,0)),0xffd98a,18);
+        }else say('にゃ？','No fish. The cat is unimpressed. Check the notice board and innkeeper.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'こんにちは (Hello)',fn:()=>{say('…','Ignored. It wants something specific.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'水、どうぞ (Water, here)',fn:()=>{say('ふん。','Sniff. Not water. 魚 = fish.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+    ])); }},
+ {id:'barrels',pos:new THREE.Vector3(5.6,.8,-3.5),label:'樽を調べる Examine barrels',
+  run(){ state.mode='talk'; state.phase='barrel'; $('speaker').textContent='樽';
+    const v=VOCAB[Math.floor(Math.random()*VOCAB.length)];
+    say(`「${v[0]}」と書いてある。`,`Written on the barrel: ${v[0]} (${v[1]}). What does it mean?`);
+    const others=shuffle(VOCAB.filter(x=>x[0]!==v[0])).slice(0,3);
+    choices(shuffle([{label:v[2],fn:()=>{state.vocab.add(v[0]);
+        say('正解！',`${v[0]} ${v[1]} = ${v[2]}. Added to notebook (${state.vocab.size}/8).`);
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      ...others.map(o=>({label:o[2],fn:()=>{say('ちがう。',`No. ${v[0]} ${v[1]} = ${v[2]}.`);
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}}))]));
+  }},
+ {id:'cellar',pos:new THREE.Vector3(-6.6,1.1,1.5),label:'地下室の扉 Cellar door',
+  run(){ state.mode='talk'; state.phase='cellar'; $('speaker').textContent='地下室';
+    const need=6;
+    if(state.vocab.size>=need){
+      say('扉が開いた…','The inscription accepts your notebook. The cellar (dungeon floor 1) is a later expansion. Door creaks, light spills.');
+      shake=.25;
+    }else{
+      say(`「言葉を${need}つ集めよ」`,`Inscription: "Gather ${need} words." You have ${state.vocab.size}/8. Examine barrels, read the board, order at the bar.`);
+    }
+    choices([{label:'酒場へ Back',fn:closeTalk}]); }},
+];
+function closeTalk(){ state.mode='explore'; state.phase=null; state.npc=null;
+  $('speaker').textContent='案山子 (かかし)'; $('dialogue').classList.add('hidden'); }
+function nearestExaminable(){
+  let best=null,bd=2.4;
+  for(const e of examinables){ const d=player.position.distanceTo(e.pos);
+    if(d<bd){bd=d;best=e;} }
+  return best;
+}
+
 // ---------- Loop ----------
 const clock=new THREE.Clock();
 function tick(){
@@ -527,6 +666,11 @@ function tick(){
   player.lookAt(camera.position.x,player.position.y,camera.position.z);
   afuSprite.lookAt(camera.position.x,afuSprite.position.y,camera.position.z);
   momSprite.lookAt(camera.position.x,momSprite.position.y,camera.position.z);
+  innkeeperSprite.lookAt(camera.position.x,innkeeperSprite.position.y,camera.position.z);
+  catSprite.lookAt(camera.position.x,catSprite.position.y,camera.position.z);
+  catSprite.rotation.z=Math.sin(t*2.2)*.05;
+  facePlayer(afuSprite,'af-chan'); facePlayer(momSprite,'mom');
+  facePlayer(innkeeperSprite,'innkeeper'); facePlayer(catSprite,'cat');
 
   if(state.mode==='explore'){
     let dx=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+stickVec.x;
@@ -537,7 +681,7 @@ function tick(){
     player.position.y=1.05+(len>.1?Math.abs(Math.sin(t*9))*.07:0);
     const nearWho=player.position.distanceTo(afuSprite.position)<2.4?'Af-chan と話す':
       player.position.distanceTo(momSprite.position)<2.4?'お母さんと話す':
-      nearDummy()?'案山子と話す Talk to the dummy':null;
+      nearestExaminable()?nearestExaminable().label:nearDummy()?'案山子と話す Talk to the dummy':null;
     $('prompt').textContent=nearWho?`E / Tap — ${nearWho}`:'';
     $('prompt').classList.toggle('hidden',!nearWho);
     camera.position.lerp(new THREE.Vector3(player.position.x*.55,5.6,player.position.z+8.2),.06);

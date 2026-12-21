@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.0
+- Generated Japanese-Filipino tavern art kit implemented: character sprites (Af-chan, mom, innkeeper, dummy, cat, player), scene plate backdrop, props (maneki-neko, parol, andon). Full kit in assets/ with manifest.
+
+## v0.4.0
+- Room build-outs: notice board quest, innkeeper with clarification ordering, tavern cat that responds only to correct Japanese, examinable barrels teaching 8 tavern words, cellar door inscription gate at 6 words.
+
 ## v0.3.3
 - Rename Afu-chan to Af-chan.
 

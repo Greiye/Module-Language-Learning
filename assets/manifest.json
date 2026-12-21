@@ -1,0 +1,89 @@
+{
+  "characters": [
+    "af-chan",
+    "mom",
+    "innkeeper",
+    "cat"
+  ],
+  "props": [
+    "maneki-neko",
+    "parol-lantern",
+    "andon-lantern",
+    "sake-barrel",
+    "tokkuri",
+    "bilao-fish",
+    "palayok",
+    "halo-halo",
+    "daruma",
+    "ema-plaque",
+    "notice-board",
+    "menu-board",
+    "barrel",
+    "crate",
+    "kotatsu",
+    "hammock"
+  ],
+  "tiles": [
+    "tatami",
+    "bamboo-floor",
+    "dark-wood",
+    "capiz-window",
+    "shoji",
+    "banig",
+    "stone-floor",
+    "plaster-wall",
+    "brick-wall",
+    "noren-indigo",
+    "noren-red",
+    "nipa-thatch",
+    "ceramic-tile",
+    "mossy-stone",
+    "sakura-ground",
+    "sampaguita-ground"
+  ],
+  "scene": [
+    "tavern-plate"
+  ],
+  "pixel_directions": {
+    "af-chan": [
+      "south",
+      "southeast",
+      "east",
+      "northeast",
+      "north",
+      "northwest",
+      "west",
+      "southwest"
+    ],
+    "mom": [
+      "south",
+      "southeast",
+      "east",
+      "northeast",
+      "north",
+      "northwest",
+      "west",
+      "southwest"
+    ],
+    "innkeeper": [
+      "south",
+      "southeast",
+      "east",
+      "northeast",
+      "north",
+      "northwest",
+      "west",
+      "southwest"
+    ],
+    "cat": [
+      "south",
+      "southeast",
+      "east",
+      "northeast",
+      "north",
+      "northwest",
+      "west",
+      "southwest"
+    ]
+  }
+}
