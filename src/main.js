@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// v0.3.2 in-game recorder. v0.3.0 Afu-chan + mom. v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
+// v0.3.2 in-game recorder. v0.3.0 Af-chan + mom. v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
 // Dodge QTE = comprehension. Riposte = production (reply > translate).
 const DIRECTIONS = [
   { id:'left',  kanji:'左', kana:'ひだり', romaji:'hidari', gloss:'left',       reply:'左ですね！', key:'ArrowLeft' },
@@ -410,7 +410,7 @@ $('drawDone').addEventListener('click',()=>{
 });
 
 
-// ---------- v0.3.0 Afu-chan + mom ----------
+// ---------- v0.3.0 Af-chan + mom ----------
 const AFU=[
  ['あ、来た！','Oh, you came!','あいたかった','I missed you','お会いできて光栄です'],
  ['今日はどうだった？','How was today?','ありがとう、うれしい','Thanks, I am happy','ありがとうございます、嬉しいです'],
@@ -444,7 +444,7 @@ const MOM=[
  ['もう帰るの？','Leaving already?','お邪魔しました、ありがとうございました','Thank you for having me (leaving)','じゃあね、ありがとう'],
 ];
 const npcs={
- afu:{name:'Afu-chan',data:AFU,meter:'affection',pitch:1.35,rate:.95,
+ afu:{name:'Af-chan',data:AFU,meter:'affection',pitch:1.35,rate:.95,
    good:'えへへ、うれしい！',bonk:'かたいよ〜！もっと普通に話して？',wrong:'え？どういうこと？'},
  mom:{name:'お母さん',data:MOM,meter:'approval',pitch:.85,rate:.8,
    good:'まあ、丁寧ね。嬉しいわ。',bonk:'あら…もう少し丁寧にね。',wrong:'あら、どういう意味かしら？'},
@@ -535,7 +535,7 @@ function tick(){
     player.position.x=clamp(player.position.x+dx*dt*4.2,-6.2,6.2);
     player.position.z=clamp(player.position.z+dz*dt*4.2,-4.6,5.2);
     player.position.y=1.05+(len>.1?Math.abs(Math.sin(t*9))*.07:0);
-    const nearWho=player.position.distanceTo(afuSprite.position)<2.4?'Afu-chan と話す':
+    const nearWho=player.position.distanceTo(afuSprite.position)<2.4?'Af-chan と話す':
       player.position.distanceTo(momSprite.position)<2.4?'お母さんと話す':
       nearDummy()?'案山子と話す Talk to the dummy':null;
     $('prompt').textContent=nearWho?`E / Tap — ${nearWho}`:'';

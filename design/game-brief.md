@@ -2,7 +2,7 @@
 
 ## Your words
 
-- Learn Japanese to talk with Afu-chan and respectfully with her mom:
+- Learn Japanese to talk with Af-chan and respectfully with her mom:
   "respect grammar and details, too. I can't be disrespectful to my
   girlfriend's mom."
 - "Travel to japan and live as a local, covering all aspects of the
@@ -38,8 +38,8 @@ play, hard cap on new items.
 - Kanji drawing strike with stroke guidance fade (v0.2).
 - Animations 2–7: dodge/riposte motion, bonk feedback, idle life,
   character animation, transitions, kanji strike trail.
-- Afu-chan casual romance phrases, affection meter (v0.3).
-- Afu-chan's mom respectful register, approval meter, cooking and
+- Af-chan casual romance phrases, affection meter (v0.3).
+- Af-chan's mom respectful register, approval meter, cooking and
   helping around the house (v0.3).
 - Room build-outs: notice board, menu, innkeeper, cat, cellar gate (v0.4).
 - Song lyrics mode at the bard/jukebox, local packs for liked songs.
@@ -55,4 +55,4 @@ first. Pre-generated character TTS after validation.
 
 v0.2.1 live on GitHub Pages. Michael playtested 2026-12-20: "Feels
 fresh." Scoring fairness and TTS still unreported. Next slice v0.3.0
-Afu-chan + mom dialogue.
+Af-chan + mom dialogue.
