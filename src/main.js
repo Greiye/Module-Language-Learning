@@ -153,7 +153,7 @@ player.position.set(0,1.05,3.4); player.userData.baseAspect=.33;
 const dummy=texSprite('assets/characters/dummy/south.png',2.2,.59);
 dummy.position.set(0,1.25,-3.6);
 const afuSprite=texSprite('assets/characters/af-chan/south.png',2.35,.289);
-afuSprite.position.set(-4.4,1.18,-.4);
+afuSprite.position.set(-4.4,1.18,.35);
 const momSprite=texSprite('assets/characters/mom/south.png',1.9,.393);
 momSprite.position.set(5.6,1.05,-4.2);
 const innkeeperSprite=texSprite('assets/characters/innkeeper/south.png',2.0,.427);
