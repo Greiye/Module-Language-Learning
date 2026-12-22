@@ -124,7 +124,7 @@ const DIR_ASPECT={
   'mom':[.393,.557,.521,.388,.471,.385,.549,.362],
   'innkeeper':[.427,.5,.5,.474,.466,.492,.315,.411],
   'dummy':[.588,.608,.608,.603,.578,.588,.608,.583],
-  'player':[.332,.417,.387,.337,.392,.337,.412,.342],
+  'player':[.322,.281,.186,.286,.322,.286,.196,.307],
   'cat':[.565,.667,.668,.681,.684,.688,.69,.643]};
 function dirTextures(name){ return DIRS.map(d=>{ const t=texLoader.load(`assets/characters/${name}/${d}.png`);
   t.colorSpace=THREE.SRGBColorSpace; t.magFilter=THREE.NearestFilter; t.minFilter=THREE.NearestFilter; t.generateMipmaps=false; return t; }); }
@@ -177,8 +177,8 @@ const plateTex=texLoader.load('assets/scene/tavern-plate.jpg'); plateTex.colorSp
 const plate=new THREE.Mesh(new THREE.PlaneGeometry(15,8.4),
   new THREE.MeshBasicMaterial({map:plateTex}));
 plate.position.set(0,3.4,-6.05); scene.add(plate);
-const player=texSprite('assets/characters/player/south.png',2.1,.33);
-player.position.set(0,1.05,3.4); player.userData.baseAspect=.33;
+const player=texSprite('assets/characters/player/south.png',2.1,.322);
+player.position.set(0,1.05,3.4); player.userData.baseAspect=.322;
 const dummy=texSprite('assets/characters/dummy/south.png',2.2,.59);
 dummy.position.set(0,1.25,-3.6);
 const afuSprite=texSprite('assets/characters/af-chan/south.png',2.35,.289);

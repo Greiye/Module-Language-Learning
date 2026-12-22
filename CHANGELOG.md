@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.0.1
+- Player sprite replaced with Michael 8-direction pixel sprite (199px tall per facing, same native height as Af-chan; black tee, charcoal pants). DIR_ASPECT player row updated to new trimmed widths; world scale unchanged (2.1).
+
 ## v1.0.0
 - Tavern complete. Other patrons: 3 meter-free NPCs at tables with distinct registers — casual drunk ゴロー (slang, teaches 乾杯), polite traveler (teineigo, teaches 駅), old regular (dialect-lite, teaches 昔). 6 phrases each, same 4-choice engine, correct reply adds word + mastery. Content in content/ja-tavern.json patrons[] + embedded fallback, unvalidated. Core: core/patrons.js.
 - Cellar: inscription gate (6 words) now enters cellar mode — darker room tint, 3-round direction drill vs dummy echo reusing battle dodge (wrong repeats, no HP loss, Esc leaves), reward 地下 vocab + "cellar cleared" notebook stamp persisted additively in save format v1 (cellarCleared). Core: core/cellar.js.
