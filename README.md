@@ -4,7 +4,7 @@ Learn Japanese by fighting through Artheria. Immersion-first language
 learning module: comprehensible input (i+1) + output + feedback + spaced
 repetition, disguised as an RPG.
 
-**Current version: v1.0.0** — tavern complete: dummy battle, Af-chan + mom register practice with unlock scenes, song-lyrics bard, 3 patrons (casual drunk, polite traveler, dialect-lite old regular), notice-board quest, innkeeper, cat, and the cellar inscription gate opening a 3-round direction drill vs the dummy's echo (reward: 地下 + notebook stamp, persisted). HD-2D tavern room (Three.js,
+**Current version: v1.0.1** — tavern complete: dummy battle, Af-chan + mom register practice with unlock scenes, song-lyrics bard, 3 patrons (casual drunk, polite traveler, dialect-lite old regular), notice-board quest, innkeeper, cat, and the cellar inscription gate opening a 3-round direction drill vs the dummy's echo (reward: 地下 + notebook stamp, persisted). HD-2D tavern room (Three.js,
 responsive mouse + touch) with a haunted talking training dummy.
 
 - Explore the tavern (WASD / arrows / touch stick), talk to the dummy (E).
