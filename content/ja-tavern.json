@@ -818,5 +818,184 @@
         }
       ]
     }
+  ],
+  "patrons": [
+    {
+      "id": "drunk",
+      "name": "酔っぱらい ゴロー",
+      "register": "casual slang",
+      "pitch": 0.8,
+      "rate": 1.05,
+      "good": "へへ、わかってるじゃん！",
+      "bonk": "かてえなあ、もっと楽にいこうぜ",
+      "wrong": "あ？なんだって？",
+      "word": [
+        "乾杯",
+        "かんぱい",
+        "cheers (toast)"
+      ],
+      "phrases": [
+        [
+          "おう、兄ちゃん！元気か？",
+          "Hey, bro! How are you?",
+          "元気だよ、ゴロー",
+          "I'm good, Goro",
+          "元気です、ゴローさん"
+        ],
+        [
+          "一杯どうだ？",
+          "How about a drink?",
+          "いいね、乾杯！",
+          "Sounds good, cheers!",
+          "ぜひ、乾杯いたしましょう"
+        ],
+        [
+          "この酒、うめえだろ？",
+          "This sake is great, right?",
+          "うまい！",
+          "Delicious! (slang)",
+          "とても美味しいです"
+        ],
+        [
+          "昨日の試合、見たか？",
+          "Did you see yesterday's match?",
+          "見た見た、すごかった",
+          "I saw it, it was amazing",
+          "拝見いたしました"
+        ],
+        [
+          "もう一杯いくか？",
+          "One more round?",
+          "もう十分だよ",
+          "I've had enough",
+          "もう結構でございます"
+        ],
+        [
+          "明日は二日酔いだな…",
+          "Tomorrow I'll be hungover...",
+          "水を飲んで寝なよ",
+          "Drink water and sleep",
+          "お水を召し上がってお休みください"
+        ]
+      ]
+    },
+    {
+      "id": "traveler",
+      "name": "旅人",
+      "register": "polite teineigo",
+      "pitch": 1.0,
+      "rate": 0.85,
+      "good": "ありがとうございます、助かります",
+      "bonk": "あの…もう少し丁寧に話していただけますか",
+      "wrong": "すみません、よく分かりませんでした",
+      "word": [
+        "駅",
+        "えき",
+        "station"
+      ],
+      "phrases": [
+        [
+          "すみません、駅はどこですか？",
+          "Excuse me, where is the station?",
+          "駅はあちらです",
+          "The station is that way",
+          "駅はあっちだよ"
+        ],
+        [
+          "この辺に宿はありますか？",
+          "Is there an inn around here?",
+          "はい、すぐ近くにあります",
+          "Yes, there is one nearby",
+          "あるよ、すぐそこ"
+        ],
+        [
+          "明日、山へ行きます",
+          "Tomorrow I go to the mountains",
+          "気をつけてくださいね",
+          "Please take care",
+          "気をつけてね"
+        ],
+        [
+          "この町は静かですね",
+          "This town is quiet, isn't it?",
+          "そうですね、いい町です",
+          "Yes, it is a nice town",
+          "うん、いい町だよ"
+        ],
+        [
+          "写真を撮ってもいいですか？",
+          "May I take a photo?",
+          "どうぞ、撮ってください",
+          "Please, go ahead",
+          "いいよ、撮って"
+        ],
+        [
+          "お世話になりました",
+          "Thank you for your hospitality",
+          "こちらこそ、またどうぞ",
+          "Likewise, please come again",
+          "またね、バイバイ"
+        ]
+      ]
+    },
+    {
+      "id": "regular",
+      "name": "常連のおじいさん",
+      "register": "dialect-lite",
+      "pitch": 0.7,
+      "rate": 0.75,
+      "good": "ほっほ、ええ子じゃのう",
+      "bonk": "かたいのう、もっと楽にせい",
+      "wrong": "なんじゃ、聞こえんのう",
+      "word": [
+        "昔",
+        "むかし",
+        "long ago / the old days"
+      ],
+      "phrases": [
+        [
+          "今日はええ天気じゃのう",
+          "Fine weather today, eh?",
+          "ほんと、いい天気だね",
+          "Really, nice weather",
+          "本日は良いお天気ですね"
+        ],
+        [
+          "昔はこの辺もにぎやかじゃった",
+          "Long ago this area was lively too",
+          "昔の話、聞きたいな",
+          "I'd like to hear about the old days",
+          "昔のお話をお聞かせください"
+        ],
+        [
+          "ここの魚はうまいんじゃ",
+          "The fish here is good",
+          "おすすめは何？",
+          "What do you recommend?",
+          "おすすめは何でございますか"
+        ],
+        [
+          "孫が来月来るんじゃ",
+          "My grandchild comes next month",
+          "楽しみだね",
+          "That's something to look forward to",
+          "楽しみでございますね"
+        ],
+        [
+          "腰が痛くてのう…",
+          "My back hurts, you see...",
+          "大丈夫？座って",
+          "Are you okay? Sit down",
+          "大丈夫でいらっしゃいますか"
+        ],
+        [
+          "また来いよ、若いの",
+          "Come again, young one",
+          "また来るよ、おじいさん",
+          "I'll come again, grandpa",
+          "また参ります"
+        ]
+      ]
+    }
   ]
 }

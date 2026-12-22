@@ -5,3 +5,5 @@ export * from './content.js';
 export * from './scenes.js';
 export * from './save.js';
 export * from './songs.js';
+export * from './patrons.js';
+export * from './cellar.js';

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.0
+- Tavern complete. Other patrons: 3 meter-free NPCs at tables with distinct registers — casual drunk ゴロー (slang, teaches 乾杯), polite traveler (teineigo, teaches 駅), old regular (dialect-lite, teaches 昔). 6 phrases each, same 4-choice engine, correct reply adds word + mastery. Content in content/ja-tavern.json patrons[] + embedded fallback, unvalidated. Core: core/patrons.js.
+- Cellar: inscription gate (6 words) now enters cellar mode — darker room tint, 3-round direction drill vs dummy echo reusing battle dodge (wrong repeats, no HP loss, Esc leaves), reward 地下 vocab + "cellar cleared" notebook stamp persisted additively in save format v1 (cellarCleared). Core: core/cellar.js.
+- Bard canvas sprite detail upgrade (gradient robe, trim, face, feathered hat, lute strings) — still code-only, no new binary assets.
+- Pending post-1.0: native validation freeze, pre-generated TTS, Tripo GLBs.
+
 ## v0.9.0
 - Song-lyrics bard mode: bard NPC by the fireplace (canvas sprite, lute). Two public-domain songs (さくら さくら Sakura Sakura, 故郷 Furusato), 4 lines each in content/ja-tavern.json songs[] + embedded fallback. Per line: TTS at slow rate -> guess meaning (4 choices) -> cloze missing word (4 choices) -> reveal with gloss; cloze word enters vocab, correct cloze earns mastery. Score per song, replay allowed. Core logic in core/songs.js, tests in tests/songs.test.mjs. Personal song pack format + copyright rules in docs/SONGS.md (local user-supplied JSON, never committed). Lyrics unvalidated.
 
