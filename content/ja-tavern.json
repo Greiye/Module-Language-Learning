@@ -694,5 +694,129 @@
       },
       "note": "また明日ね is casual, ね softens it. To mom, 明日またお邪魔します frames tomorrow's visit politely as intruding again."
     }
+  ],
+  "songs": [
+    {
+      "id": "sakura",
+      "title": "さくら さくら",
+      "titleKana": "さくら さくら",
+      "romaji": "Sakura Sakura",
+      "origin": "Traditional Japanese song, public domain lyrics",
+      "lines": [
+        {
+          "japanese": "さくら さくら 野山も里も 見わたす限り",
+          "kana": "さくら さくら のやまも さとも みわたす かぎり",
+          "romaji": "sakura sakura noyama mo sato mo miwatasu kagiri",
+          "gloss": "Cherry blossoms, cherry blossoms — across fields, hills and villages, as far as the eye can see",
+          "cloze": {
+            "surface": "野山",
+            "word": "野山",
+            "kana": "のやま",
+            "romaji": "noyama",
+            "gloss": "fields and hills"
+          }
+        },
+        {
+          "japanese": "霞か雲か 朝日に匂う",
+          "kana": "かすみか くもか あさひに におう",
+          "romaji": "kasumi ka kumo ka asahi ni niou",
+          "gloss": "Is it mist, or clouds? Fragrant in the morning sun",
+          "cloze": {
+            "surface": "朝日",
+            "word": "朝日",
+            "kana": "あさひ",
+            "romaji": "asahi",
+            "gloss": "morning sun"
+          }
+        },
+        {
+          "japanese": "さくら さくら 花ざかり",
+          "kana": "さくら さくら はなざかり",
+          "romaji": "sakura sakura hanazakari",
+          "gloss": "Cherry blossoms, cherry blossoms — in full bloom",
+          "cloze": {
+            "surface": "花ざかり",
+            "word": "花盛り",
+            "kana": "はなざかり",
+            "romaji": "hanazakari",
+            "gloss": "full bloom"
+          }
+        },
+        {
+          "japanese": "さくら さくら 弥生の空は 見わたす限り",
+          "kana": "さくら さくら やよいの そらは みわたす かぎり",
+          "romaji": "sakura sakura yayoi no sora wa miwatasu kagiri",
+          "gloss": "Cherry blossoms, cherry blossoms — under the March sky, as far as the eye can see",
+          "cloze": {
+            "surface": "空",
+            "word": "空",
+            "kana": "そら",
+            "romaji": "sora",
+            "gloss": "sky"
+          }
+        }
+      ]
+    },
+    {
+      "id": "furusato",
+      "title": "故郷",
+      "titleKana": "ふるさと",
+      "romaji": "Furusato",
+      "origin": "1914 school song, public domain lyrics (Takano/Okano)",
+      "lines": [
+        {
+          "japanese": "兎追いし彼山 小鮒釣りし彼川",
+          "kana": "うさぎ おいし かのやま こぶな つりし かの かわ",
+          "romaji": "usagi oishi kano yama kobuna tsurishi kano kawa",
+          "gloss": "That mountain where I chased rabbits, that river where I fished for small carp",
+          "cloze": {
+            "surface": "川",
+            "word": "川",
+            "kana": "かわ",
+            "romaji": "kawa",
+            "gloss": "river"
+          }
+        },
+        {
+          "japanese": "夢は今も巡りて 忘れ難き故郷",
+          "kana": "ゆめは いまも めぐりて わすれがたき ふるさと",
+          "romaji": "yume wa ima mo megurite wasuregataki furusato",
+          "gloss": "My dreams still wander there — my unforgettable hometown",
+          "cloze": {
+            "surface": "故郷",
+            "word": "故郷",
+            "kana": "ふるさと",
+            "romaji": "furusato",
+            "gloss": "hometown"
+          }
+        },
+        {
+          "japanese": "如何にいます父母 恙なしや友がき",
+          "kana": "いかに います ちちはは つつがなしや ともがき",
+          "romaji": "ika ni imasu chichi haha tsutsuganashi ya tomogaki",
+          "gloss": "How are my father and mother? Are my friends well?",
+          "cloze": {
+            "surface": "友",
+            "word": "友",
+            "kana": "とも",
+            "romaji": "tomo",
+            "gloss": "friend"
+          }
+        },
+        {
+          "japanese": "雨に風につけても 思い出づる故郷",
+          "kana": "あめに かぜに つけても おもいいづる ふるさと",
+          "romaji": "ame ni kaze ni tsuketemo omoiizuru furusato",
+          "gloss": "In rain and in wind, I remember my hometown",
+          "cloze": {
+            "surface": "雨",
+            "word": "雨",
+            "kana": "あめ",
+            "romaji": "ame",
+            "gloss": "rain"
+          }
+        }
+      ]
+    }
   ]
 }
