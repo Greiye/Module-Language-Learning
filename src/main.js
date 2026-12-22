@@ -98,6 +98,8 @@ const DIR_ASPECT={
   'af-chan':[.289,.289,.258,.286,.289,.292,.292,.292],
   'mom':[.393,.557,.521,.388,.471,.385,.549,.362],
   'innkeeper':[.427,.5,.5,.474,.466,.492,.315,.411],
+  'dummy':[.588,.608,.608,.603,.578,.588,.608,.583],
+  'player':[.332,.417,.387,.337,.392,.337,.412,.342],
   'cat':[.565,.667,.668,.681,.684,.688,.69,.643]};
 function dirTextures(name){ return DIRS.map(d=>{ const t=texLoader.load(`assets/characters/${name}/${d}.png`);
   t.colorSpace=THREE.SRGBColorSpace; t.magFilter=THREE.NearestFilter; t.minFilter=THREE.NearestFilter; t.generateMipmaps=false; return t; }); }
@@ -150,24 +152,9 @@ const plateTex=texLoader.load('assets/scene/tavern-plate.jpg'); plateTex.colorSp
 const plate=new THREE.Mesh(new THREE.PlaneGeometry(15,8.4),
   new THREE.MeshBasicMaterial({map:plateTex}));
 plate.position.set(0,3.4,-6.05); scene.add(plate);
-const player=sprite((g,w,h)=>{
-  g.fillStyle='#2e4a6b'; g.beginPath(); g.moveTo(w*.5,h*.34); g.lineTo(w*.78,h*.96); g.lineTo(w*.22,h*.96); g.fill();
-  g.fillStyle='#e8b98a'; g.beginPath(); g.arc(w*.5,h*.24,w*.17,0,7); g.fill();
-  g.fillStyle='#241812'; g.beginPath(); g.arc(w*.5,h*.18,w*.18,Math.PI,0); g.fill();
-  g.strokeStyle='#c9a35f'; g.lineWidth=13; g.beginPath(); g.moveTo(w*.72,h*.55); g.lineTo(w*.98,h*.28); g.stroke();
-});
-player.position.set(0,1.05,3.4);
-const dummy=sprite((g,w,h)=>{
-  g.strokeStyle='#6b4423'; g.lineWidth=17;
-  g.beginPath(); g.moveTo(w*.5,h*.12); g.lineTo(w*.5,h*.97); g.stroke();
-  g.beginPath(); g.moveTo(w*.08,h*.4); g.lineTo(w*.92,h*.4); g.stroke();
-  g.fillStyle='#c9a35f'; g.beginPath(); g.ellipse(w*.5,h*.48,w*.27,h*.24,0,0,7); g.fill();
-  g.fillStyle='#e3c98f'; g.beginPath(); g.arc(w*.5,h*.15,w*.19,0,7); g.fill();
-  g.fillStyle='#3a2617'; g.beginPath(); g.ellipse(w*.5,h*.05,w*.34,h*.07,0,0,7); g.fill();
-  g.fillStyle='#241812'; g.beginPath(); g.arc(w*.43,h*.14,7,0,7); g.arc(w*.57,h*.14,7,0,7); g.fill();
-  g.strokeStyle='#241812'; g.lineWidth=5; g.beginPath(); g.arc(w*.5,h*.19,w*.08,.2,Math.PI-.2); g.stroke();
-  g.fillStyle='#a33'; g.fillRect(w*.36,h*.4,w*.28,16);
-},256,340,1.9);
+const player=texSprite('assets/characters/player/south.png',2.1,.33);
+player.position.set(0,1.05,3.4); player.userData.baseAspect=.33;
+const dummy=texSprite('assets/characters/dummy/south.png',2.2,.59);
 dummy.position.set(0,1.25,-3.6);
 const afuSprite=texSprite('assets/characters/af-chan/south.png',2.35,.289);
 afuSprite.position.set(-4.4,1.18,-.4);
@@ -709,7 +696,7 @@ function tick(){
   catSprite.lookAt(camera.position.x,catSprite.position.y,camera.position.z);
   catSprite.rotation.z=Math.sin(t*2.2)*.05;
   facePlayer(afuSprite,'af-chan'); facePlayer(momSprite,'mom');
-  facePlayer(innkeeperSprite,'innkeeper'); facePlayer(catSprite,'cat');
+  facePlayer(innkeeperSprite,'innkeeper'); facePlayer(catSprite,'cat'); facePlayer(dummy,'dummy');
 
   if(state.mode==='explore'){
     let dx=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+stickVec.x;
