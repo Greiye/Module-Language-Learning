@@ -18,6 +18,7 @@ export function emptySave(now = Date.now()) {
     questDone: false,
     hasFish: false,
     unlocks: { afu: [], mom: [] },
+    cellarCleared: false,
     updatedAt: new Date(now).toISOString(),
   };
 }
@@ -47,6 +48,8 @@ export function createSave(state = {}, now = Date.now()) {
     hasFish: src.hasFish === true,
     // Additive v1 field (v0.8.0): old saves lack it, default empty.
     unlocks: normalizeUnlocks(src.unlocks),
+    // Additive v1 field (v1.0.0): old saves lack it, default false.
+    cellarCleared: src.cellarCleared === true,
     updatedAt: new Date(now).toISOString(),
   };
 }
@@ -85,6 +88,8 @@ export function validateSave(raw) {
     for (const npc of ['afu', 'mom'])
       if (raw.unlocks[npc] !== undefined && !Array.isArray(raw.unlocks[npc])) return false;
   }
+  // cellarCleared optional (pre-v1.0 saves); boolean when present.
+  if (raw.cellarCleared !== undefined && typeof raw.cellarCleared !== 'boolean') return false;
   if (typeof raw.updatedAt !== 'string' || Number.isNaN(Date.parse(raw.updatedAt))) return false;
   return true;
 }
@@ -118,6 +123,7 @@ export function stateFromSave(save) {
     questDone: s.questDone,
     hasFish: s.hasFish,
     unlocks: s.unlocks,
+    cellarCleared: s.cellarCleared,
   };
 }
 

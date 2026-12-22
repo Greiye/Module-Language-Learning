@@ -7,15 +7,19 @@ import { DIRECTIONS as CORE_DIRECTIONS, STROKES, VOCAB as CORE_VOCAB,
   markUnlocked, unlockScene, registerUnlocked, createPairSession, buildPairChoices,
   answerPair, applyPairMeter, REGISTER_MIN, SONGS, createSongSession,
   buildGuessChoices, buildClozeChoices, answerGuess, answerCloze,
-  nextSongLine, clozeText, songWords }
+  nextSongLine, clozeText, songWords, PATRONS, patronsFromPack, patronReward,
+  CELLAR_VOCAB_NEED, CELLAR_ROUNDS, CELLAR_WORD, canEnterCellar,
+  createCellarRun, recordCellarRound, cellarReward }
   from '../core/index.js';
 let DIRECTIONS=CORE_DIRECTIONS;
 let VOCAB=CORE_VOCAB;
 let npcs=npcsFromPack(DEFAULT_PACK);
 let registerPairs=DEFAULT_PACK.registerPairs??[];
 let songs=SONGS;
+let patrons=patronsFromPack(DEFAULT_PACK);
 loadContentPack().then(pack=>{ DIRECTIONS=pack.directions; VOCAB=pack.vocab; npcs=npcsFromPack(pack);
-  registerPairs=pack.registerPairs??registerPairs; songs=pack.songs??songs; });
+  registerPairs=pack.registerPairs??registerPairs; songs=pack.songs??songs;
+  patrons=patronsFromPack(pack).length?patronsFromPack(pack):patrons; });
 
 // v0.5.0 generated art assets. v0.4.0 room build-outs. v0.3.2 recorder. v0.3.0 Af-chan + mom. v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
 // Dodge QTE = comprehension. Riposte = production (reply > translate).
@@ -24,6 +28,7 @@ const state = {
   mastery:createMastery(DIRECTIONS.map(d=>d.id)),
   affection:0, approval:0, vocab:new Set(), questDone:false, hasFish:false,
   unlocks:{afu:[],mom:[]}, pairSession:null, registerIdx:0, songSession:null,
+  cellarCleared:false, cellarRun:null, patronIdx:{},
   seen:new Set(), current:null, deadline:0, windowMs:0, phase:null, busy:false,
 };
 // v0.7.0 persistence: restore progress, autosave (debounced) on change.
@@ -34,6 +39,7 @@ const saveStorage=defaultStorage();
   state.affection=restored.affection; state.approval=restored.approval;
   state.vocab=restored.vocab; state.questDone=restored.questDone;
   state.hasFish=restored.hasFish; state.unlocks=restored.unlocks;
+  state.cellarCleared=restored.cellarCleared;
   state.seen=new Set(Object.keys(state.mastery).filter(id=>state.mastery[id]>0));
 }
 const autosaver=createAutosaver(saveStorage,()=>state,500);
@@ -182,16 +188,77 @@ momSprite.position.set(5.6,1.05,-4.2);
 const innkeeperSprite=texSprite('assets/characters/innkeeper/south.png',2.0,.427);
 innkeeperSprite.position.set(4.2,1.05,-4.9);
 const bardSprite=sprite((g,w,h)=>{
-  g.fillStyle='#5b3a6e'; g.beginPath(); g.moveTo(w*.5,h*.36); g.lineTo(w*.8,h*.97); g.lineTo(w*.2,h*.97); g.fill();
-  g.fillStyle='#e8b98a'; g.beginPath(); g.arc(w*.5,h*.25,w*.16,0,7); g.fill();
-  g.fillStyle='#3a2a4a'; g.beginPath(); g.ellipse(w*.5,h*.15,w*.3,h*.055,0,0,7); g.fill();
-  g.beginPath(); g.moveTo(w*.5,h*.02); g.lineTo(w*.68,h*.15); g.lineTo(w*.32,h*.15); g.fill();
-  g.fillStyle='#c98a3f'; g.beginPath(); g.ellipse(w*.63,h*.62,w*.2,h*.17,-.6,0,7); g.fill();
-  g.strokeStyle='#7a4f28'; g.lineWidth=10; g.beginPath(); g.moveTo(w*.72,h*.52); g.lineTo(w*.94,h*.3); g.stroke();
-  g.fillStyle='#241812'; g.beginPath(); g.arc(w*.63,h*.62,w*.055,0,7); g.fill();
-  g.fillStyle='#f2d38a'; g.font='bold 30px sans-serif'; g.fillText('♪',w*.08,h*.3); g.fillText('♫',w*.82,h*.2);
-},256,320,1.45);
-bardSprite.position.set(-4.1,1.05,-4.5);
+  const robe=g.createLinearGradient(0,h*.3,0,h);
+  robe.addColorStop(0,'#6e4685'); robe.addColorStop(1,'#3d274e');
+  g.fillStyle=robe; g.beginPath(); g.moveTo(w*.5,h*.34);
+  g.quadraticCurveTo(w*.82,h*.62,w*.8,h*.97); g.lineTo(w*.2,h*.97);
+  g.quadraticCurveTo(w*.18,h*.62,w*.5,h*.34); g.fill();
+  g.strokeStyle='#f2d38a'; g.lineWidth=5;
+  g.beginPath(); g.moveTo(w*.5,h*.38); g.lineTo(w*.5,h*.95); g.stroke();
+  g.beginPath(); g.moveTo(w*.24,h*.9); g.lineTo(w*.76,h*.9); g.stroke();
+  g.fillStyle='#7a4f28'; g.fillRect(w*.3,h*.95,w*.14,h*.04); g.fillRect(w*.56,h*.95,w*.14,h*.04);
+  g.fillStyle='#e8b98a'; g.beginPath(); g.arc(w*.5,h*.24,w*.155,0,7); g.fill();
+  g.fillStyle='#5a3a22'; g.beginPath(); g.arc(w*.5,h*.285,w*.13,0,Math.PI); g.fill();
+  g.fillStyle='#241812';
+  g.beginPath(); g.arc(w*.45,h*.23,4,0,7); g.arc(w*.55,h*.23,4,0,7); g.fill();
+  g.strokeStyle='#241812'; g.lineWidth=3;
+  g.beginPath(); g.arc(w*.5,h*.265,w*.05,.15*Math.PI,.85*Math.PI); g.stroke();
+  g.fillStyle='#3a2a4a'; g.beginPath(); g.ellipse(w*.5,h*.14,w*.31,h*.055,0,0,7); g.fill();
+  g.beginPath(); g.moveTo(w*.5,h*.01); g.quadraticCurveTo(w*.66,h*.06,w*.67,h*.14);
+  g.lineTo(w*.33,h*.14); g.quadraticCurveTo(w*.36,h*.05,w*.5,h*.01); g.fill();
+  g.strokeStyle='#f2d38a'; g.lineWidth=6;
+  g.beginPath(); g.moveTo(w*.34,h*.135); g.lineTo(w*.66,h*.135); g.stroke();
+  g.strokeStyle='#7ec8a9'; g.lineWidth=7; g.lineCap='round';
+  g.beginPath(); g.moveTo(w*.62,h*.1); g.quadraticCurveTo(w*.8,h*.02,w*.88,h*.1); g.stroke();
+  const lute=g.createRadialGradient(w*.6,h*.6,8,w*.63,h*.63,w*.22);
+  lute.addColorStop(0,'#e0aa5e'); lute.addColorStop(1,'#9a6428');
+  g.fillStyle=lute; g.beginPath(); g.ellipse(w*.63,h*.63,w*.2,h*.175,-.6,0,7); g.fill();
+  g.strokeStyle='#7a4f28'; g.lineWidth=11;
+  g.beginPath(); g.moveTo(w*.72,h*.53); g.lineTo(w*.95,h*.29); g.stroke();
+  g.fillStyle='#241812'; g.beginPath(); g.arc(w*.63,h*.63,w*.055,0,7); g.fill();
+  g.strokeStyle='#f7e7bd'; g.lineWidth=1.6;
+  for(let i=-1;i<=1;i++){ g.beginPath();
+    g.moveTo(w*.63+i*7,h*.72); g.lineTo(w*.93+i*5,h*.32); g.stroke(); }
+  g.fillStyle='#e8b98a'; g.beginPath(); g.arc(w*.52,h*.56,w*.05,0,7); g.fill();
+  g.fillStyle='#f2d38a'; g.font='bold 34px sans-serif';
+  g.fillText('♪',w*.06,h*.3); g.fillText('♫',w*.84,h*.2); g.fillText('♪',w*.1,h*.52);
+},320,400,1.6);
+bardSprite.position.set(-4.1,1.1,-4.5);
+// v1.0.0 patrons: canvas sprites, distinct colors/hats, seated at tables.
+function patronSprite({robe,hat,skin,hatKind,mug},scale=1.35){
+  return sprite((g,w,h)=>{
+    const grad=g.createLinearGradient(0,h*.3,0,h);
+    grad.addColorStop(0,robe); grad.addColorStop(1,'#241812');
+    g.fillStyle=grad; g.beginPath(); g.moveTo(w*.5,h*.34);
+    g.quadraticCurveTo(w*.84,h*.64,w*.82,h*.97); g.lineTo(w*.18,h*.97);
+    g.quadraticCurveTo(w*.16,h*.64,w*.5,h*.34); g.fill();
+    g.fillStyle=skin; g.beginPath(); g.arc(w*.5,h*.24,w*.16,0,7); g.fill();
+    g.fillStyle='#241812';
+    g.beginPath(); g.arc(w*.45,h*.235,4,0,7); g.arc(w*.55,h*.235,4,0,7); g.fill();
+    g.strokeStyle='#241812'; g.lineWidth=3;
+    g.beginPath(); g.arc(w*.5,h*.27,w*.05,.15*Math.PI,.85*Math.PI); g.stroke();
+    g.fillStyle=hat;
+    if(hatKind==='bandana'){ g.beginPath(); g.arc(w*.5,h*.2,w*.17,Math.PI,0); g.fill();
+      g.beginPath(); g.moveTo(w*.65,h*.18); g.lineTo(w*.82,h*.3); g.lineTo(w*.64,h*.3); g.fill();
+      g.fillStyle='#e88a8a'; g.beginPath();
+      g.arc(w*.42,h*.28,7,0,7); g.arc(w*.58,h*.28,7,0,7); g.fill(); }
+    else if(hatKind==='travel'){ g.beginPath(); g.ellipse(w*.5,h*.15,w*.34,h*.06,0,0,7); g.fill();
+      g.beginPath(); g.arc(w*.5,h*.15,w*.17,Math.PI,0); g.fill();
+      g.fillStyle='#8a5a30'; g.fillRect(w*.68,h*.5,w*.2,h*.3); }
+    else { g.beginPath(); g.arc(w*.5,h*.19,w*.17,Math.PI,0); g.fill();
+      g.fillStyle='#e8e2d4'; g.beginPath(); g.arc(w*.5,h*.32,w*.12,0,Math.PI); g.fill(); }
+    if(mug){ g.fillStyle='#c9a35f'; g.fillRect(w*.66,h*.58,w*.16,h*.18);
+      g.fillStyle='#f7e7bd'; g.beginPath(); g.ellipse(w*.74,h*.58,w*.09,h*.035,0,0,7); g.fill(); }
+  },256,320,scale);
+}
+const patronSprites={
+  drunk:patronSprite({robe:'#a34a3a',hat:'#3a5a8a',skin:'#e8a878',hatKind:'bandana',mug:true},1.3),
+  traveler:patronSprite({robe:'#3a6e5a',hat:'#c9b078',skin:'#e8b98a',hatKind:'travel'},1.55),
+  regular:patronSprite({robe:'#5a5a6e',hat:'#4a4a55',skin:'#d9a878',hatKind:'cap',mug:true},1.3),
+};
+patronSprites.drunk.position.set(4.6,.92,-.35);
+patronSprites.traveler.position.set(5.9,1.05,1.7);
+patronSprites.regular.position.set(-3.55,.92,2.8);
 const catSprite=texSprite('assets/characters/cat/south.png',.85,.565);
 catSprite.position.set(-5.6,.55,3.6);
 box(.18,1.7,1.5,0x8a6a3f,-6.7,1.25,-3);
@@ -248,6 +315,7 @@ $('resetBtn').addEventListener('click',()=>{
   state.affection=0; state.approval=0; state.vocab=new Set();
   state.questDone=false; state.hasFish=false; state.seen=new Set();
   state.unlocks={afu:[],mom:[]}; state.pairSession=null; state.songSession=null;
+  state.cellarCleared=false; state.cellarRun=null; state.patronIdx={};
   state.npcIdx={afu:0,mom:0};
   setMeters(); $('notebook').classList.add('hidden');
 });
@@ -310,6 +378,7 @@ function interact(){
   if(player.position.distanceTo(afuSprite.position)<2.4) return talkNpc('afu');
   if(player.position.distanceTo(momSprite.position)<2.4) return talkNpc('mom');
   if(player.position.distanceTo(bardSprite.position)<2.4) return talkBard();
+  const patron=nearestPatron(); if(patron) return talkPatron(patron.id);
   const ex=nearestExaminable(); if(ex) return ex.run();
   if(!nearDummy()) return;
   state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars();
@@ -342,6 +411,18 @@ function answerDodge(key){
   const d=state.current;
   if(key===d.key){
     recordSuccess(state.mastery,d.id); scheduleSave();
+    if(state.cellarRun){
+      recordCellarRound(state.cellarRun,true);
+      const tx2=BATTLE_X+(d.id==='left'?-1.2:d.id==='right'?1.2:0);
+      const sx2=player.position.x;
+      tween(180,k=>{player.position.x=sx2+(tx2-sx2)*ease(k);});
+      if(state.cellarRun.done){ state.cellarRun=null; setTimeout(finishCellar,500); }
+      else { say('よけた！',`Echo round ${state.cellarRun.clearedRounds}/${CELLAR_ROUNDS} cleared. Listen…`);
+        speak('よけた！');
+        setTimeout(()=>{if(state.mode!=='battle')return;
+          player.position.set(BATTLE_X,1.05,.6); nextAttack();},900); }
+      return;
+    }
     const tx=BATTLE_X+(d.id==='left'?-1.2:d.id==='right'?1.2:0);
     const ty=d.id==='up'?1.6:d.id==='down'?.62:1.05;
     const sx=player.position.x;
@@ -353,7 +434,7 @@ function answerDodge(key){
     speak('よけた！');
     setTimeout(riposte,650);
   }else{
-    state.playerHp-=12; setBars(); shake=.35; flash(player);
+    if(!state.cellarRun) state.playerHp-=12; setBars(); shake=.35; flash(player);
     tween(200,k=>{ dummy.rotation.z=-Math.sin(k*Math.PI)*.5; },()=>dummy.rotation.z=0);
     moveTo(player,new THREE.Vector3(player.position.x,1.05,player.position.z+.6),220);
     say(`ぼん！ ${d.kanji}は「${d.gloss}」だ。`,'Bonk! Listen again, slower.');
@@ -409,6 +490,7 @@ function lose(){
 }
 function endBattle(){
   state.mode='explore'; state.phase=null; state.busy=false; state.npc=null;
+  state.cellarRun=null; setCellarTint(false);
   for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x,.95,tb.z),700);
   $('dialogue').classList.add('hidden'); $('timerWrap').classList.add('hidden');
   $('drawPanel').classList.add('hidden');
@@ -422,6 +504,8 @@ function showNotebook(){
     <span>Mastery ${state.mastery[d.id]}</span></div>`).join('')
     +VOCAB.map(v=>`<div class="word"><b>${v[0]}</b><span>${v[1]}</span><span>${state.vocab.has(v[0])?v[2]:'??? — find it in the tavern'}</span></div>`).join('')
     +songWords(songs).map(w=>`<div class="word"><b>${w.word}</b><span>${w.kana} · ${w.romaji}</span><span>${state.vocab.has(w.word)?w.gloss+' ♪':'??? — learn it from the bard'}</span><span>Mastery ${state.mastery['song:'+w.word]||0}</span></div>`).join('')
+    +patrons.map(pt=>`<div class="word"><b>${pt.word[0]}</b><span>${pt.word[1]}</span><span>${state.vocab.has(pt.word[0])?pt.word[2]+' · '+pt.name:'??? — talk to '+pt.name}</span><span>Mastery ${state.mastery['patron:'+pt.id]||0}</span></div>`).join('')
+    +`<div class="word"><b>${CELLAR_WORD[0]}</b><span>${CELLAR_WORD[1]}</span><span>${state.cellarCleared?'★ cellar cleared':'??? — cellar door inscription, '+CELLAR_VOCAB_NEED+' words'}</span></div>`
     +`<div class="word"><b>何と言いますか</b><span>nan to iimasu ka</span>
       <span>How do you say it? — これは日本語で何と言いますか？</span></div>`;
   $('notebook').classList.remove('hidden');
@@ -648,6 +732,51 @@ $('registerBtn').addEventListener('click',startRegisterPractice);
 
 
 
+// ---------- v1.0.0 patrons (meter-free, register variety) ----------
+function nearestPatron(){
+  let best=null,bd=2.4;
+  for(const pt of patrons){ const sp=patronSprites[pt.id]; if(!sp) continue;
+    const d=player.position.distanceTo(sp.position);
+    if(d<bd){bd=d;best=pt;} }
+  return best;
+}
+function talkPatron(id){
+  const patron=patrons.find(pt=>pt.id===id); if(!patron) return;
+  state.npc=id; state.mode='talk'; state.phase='patron';
+  const idx=state.patronIdx[id]||0;
+  const built=buildChoices({phrases:patron.data},idx);
+  $('speaker').textContent=`${patron.name} · ${patron.register}`;
+  say(built.line,`${built.sub} · Reply: "${built.gloss}" · phrases unvalidated`);
+  speakAs(built.line,patron);
+  const sp=patronSprites[id], baseY=sp.position.y;
+  tween(500,k=>{sp.position.y=baseY+Math.abs(Math.sin(k*Math.PI*3))*.07;},
+    ()=>sp.position.y=baseY);
+  choices(built.choices.map(c=>({label:c.label,fn:()=>answerPatron(c.kind)})));
+}
+function answerPatron(kind){
+  if(state.phase!=='patron') return;
+  state.phase=null;
+  const patron=patrons.find(pt=>pt.id===state.npc); if(!patron) return closeTalk();
+  const sp=patronSprites[patron.id];
+  const idx=state.patronIdx[patron.id]||0;
+  const [, ,correct,gloss]=patron.data[idx%patron.data.length];
+  let note='';
+  if(kind==='good'){
+    const isNew=patronReward(state,patron);
+    burst(sp.position.clone().add(new THREE.Vector3(0,.7,0)),0xffd98a,14);
+    note=`"${correct}" = ${gloss} · ${patron.word[0]} (${patron.word[1]}) = ${patron.word[2]}${isNew?' added to notebook':''}`;
+  }else if(kind==='bonk'){
+    tween(600,k=>{sp.rotation.z=Math.sin(k*Math.PI*4)*.09;},()=>sp.rotation.z=0);
+    note=`Register bonk. Say: 「${correct}」(${patron.register})`;
+  }else note=`No gain. Say: 「${correct}」= ${gloss}`;
+  scheduleSave();
+  say(patron[kind],note);
+  speakAs(patron[kind],patron);
+  state.patronIdx[patron.id]=idx+1;
+  choices([{label:'つづける Continue',fn:()=>talkPatron(patron.id)},
+           {label:'酒場へ Back',fn:closeTalk}]);
+}
+
 // ---------- v0.9.0 song-lyrics bard ----------
 const BARD={pitch:1.1,rate:.7};
 function talkBard(){
@@ -788,15 +917,43 @@ const examinables=[
   }},
  {id:'cellar',pos:new THREE.Vector3(-6.6,1.1,1.5),label:'地下室の扉 Cellar door',
   run(){ state.mode='talk'; state.phase='cellar'; $('speaker').textContent='地下室';
-    const need=6;
-    if(state.vocab.size>=need){
-      say('扉が開いた…','The inscription accepts your notebook. The cellar (dungeon floor 1) is a later expansion. Door creaks, light spills.');
+    if(canEnterCellar(state.vocab.size)){
+      say('扉が開いた…',`The inscription accepts your notebook (${state.vocab.size} words). Below, the dummy's echo drills directions: ${CELLAR_ROUNDS} correct dodges to clear.${state.cellarCleared?' ★ Already cleared — drill again any time.':''}`);
       shake=.25;
+      choices([{label:'地下へ Enter cellar',fn:enterCellar},
+               {label:'酒場へ Back',fn:closeTalk}]);
     }else{
-      say(`「言葉を${need}つ集めよ」`,`Inscription: "Gather ${need} words." You have ${state.vocab.size}/8. Examine barrels, read the board, order at the bar.`);
-    }
-    choices([{label:'酒場へ Back',fn:closeTalk}]); }},
+      say(`「言葉を${CELLAR_VOCAB_NEED}つ集めよ」`,`Inscription: "Gather ${CELLAR_VOCAB_NEED} words." You have ${state.vocab.size}. Examine barrels, read the board, order at the bar, talk to patrons.`);
+      choices([{label:'酒場へ Back',fn:closeTalk}]);
+    } }},
 ];
+// ---------- v1.0.0 cellar drill (dummy echo, darker room) ----------
+const roomLight={bg:0x1a120c,fire:60,lamp:35};
+function setCellarTint(on){
+  scene.background.set(on?0x07060a:roomLight.bg);
+  scene.fog.color.set(on?0x07060a:roomLight.bg);
+  lamp.intensity=on?7:roomLight.lamp;
+}
+function enterCellar(){
+  state.cellarRun=createCellarRun();
+  state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars();
+  setCellarTint(true);
+  for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x*1.45,.95,tb.z),900);
+  moveTo(player,new THREE.Vector3(BATTLE_X,1.05,.6),600);
+  $('speaker').textContent='地下室のこだま Cellar echo';
+  say('こだまが呼ぶ…',`The echo calls directions in the dark. Dodge correctly ${CELLAR_ROUNDS} times to clear the cellar. Esc leaves.`);
+  speak('地下へようこそ');
+  choices([{label:'はじめる Start',fn:()=>nextAttack()},
+           {label:'酒場へ Leave',fn:endBattle}]);
+}
+function finishCellar(){
+  const isNew=cellarReward(state); scheduleSave();
+  state.phase=null; choices([]);
+  say('地下室クリア！',`Cellar cleared ★ ${CELLAR_WORD[0]} (${CELLAR_WORD[1]}) = ${CELLAR_WORD[2]}${isNew?' added to notebook':''} · stamp saved.`);
+  speak('地下室クリア');
+  burst(dummy.position.clone().add(new THREE.Vector3(0,.5,0)),0x9ad1ff,30);
+  choices([{label:'酒場へ Back to tavern',fn:endBattle}]);
+}
 function closeTalk(){ state.mode='explore'; state.phase=null; state.npc=null; state.busy=false;
   state.pairSession=null; state.songSession=null;
   $('drawPanel').classList.add('hidden');
@@ -811,7 +968,8 @@ function nearestExaminable(){
 // Furniture collision (explore only): circle colliders, player radius .3.
 // Round tables r1.05, low table, barrels r.48; counter is an AABB.
 const COLLIDERS=[[-4.4,-1.5,1.05],[4.6,.8,1.05],[-4.8,2.8,1.05],[-4.4,1.8,.85],
-  [6,-3.4,.48],[5.2,-3.6,.48],[-6.2,3.8,.48],[6.1,-4.6,.5],[5.2,-4.8,.45],[-4.1,-4.5,.45]];
+  [6,-3.4,.48],[5.2,-3.6,.48],[-6.2,3.8,.48],[6.1,-4.6,.5],[5.2,-4.8,.45],[-4.1,-4.5,.45],
+  [4.6,-.35,.45],[5.9,1.7,.45],[-3.55,2.8,.45]];
 function resolveCollisions(){
   for(const [cx,cz,r] of COLLIDERS){
     const dx=player.position.x-cx, dz=player.position.z-cz, min=r+.3;
@@ -829,7 +987,7 @@ const clock=new THREE.Clock();
 function tick(){
   requestAnimationFrame(tick);
   const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime;
-  flame.scale.y=1+Math.sin(t*11)*.18; fire.intensity=55+Math.sin(t*9)*10;
+  flame.scale.y=1+Math.sin(t*11)*.18; fire.intensity=(state.cellarRun?16:55)+Math.sin(t*9)*10;
   lantern.position.x=Math.sin(t*.9)*.35; lantern.rotation.z=Math.sin(t*.9)*.2;
   dust.rotation.y=t*.015; dust.position.y=2+Math.sin(t*.4)*.15;
   player.scale.y*=1; // breathing applied below in explore/battle base
@@ -849,6 +1007,9 @@ function tick(){
   innkeeperSprite.lookAt(camera.position.x,innkeeperSprite.position.y,camera.position.z);
   catSprite.lookAt(camera.position.x,catSprite.position.y,camera.position.z);
   bardSprite.lookAt(camera.position.x,bardSprite.position.y,camera.position.z);
+  for(const [id,sp] of Object.entries(patronSprites)){
+    sp.lookAt(camera.position.x,sp.position.y,camera.position.z);
+    sp.rotation.z=Math.sin(t*1.4+id.length)*.03; }
   bardSprite.rotation.z=Math.sin(t*1.8)*.04;
   catSprite.rotation.z=Math.sin(t*2.2)*.05;
   facePlayer(afuSprite,'af-chan'); facePlayer(momSprite,'mom');
@@ -865,6 +1026,7 @@ function tick(){
     const nearWho=player.position.distanceTo(afuSprite.position)<2.4?'Af-chan と話す':
       player.position.distanceTo(momSprite.position)<2.4?'お母さんと話す':
       player.position.distanceTo(bardSprite.position)<2.4?'Bard と話す ♪':
+      nearestPatron()?`${nearestPatron().name} と話す`:
       nearestExaminable()?nearestExaminable().label:nearDummy()?'案山子と話す Talk to the dummy':null;
     $('prompt').textContent=nearWho?`E / Tap — ${nearWho}`:'';
     $('prompt').classList.toggle('hidden',!nearWho);
@@ -873,7 +1035,7 @@ function tick(){
   }else if(state.mode==='talk'&&state.npc){
     $('prompt').classList.add('hidden');
     // Dialogue camera: frame the speaker, player over shoulder.
-    const sp={afu:afuSprite,mom:momSprite,bard:bardSprite}[state.npc]??afuSprite;
+    const sp={afu:afuSprite,mom:momSprite,bard:bardSprite,...patronSprites}[state.npc]??afuSprite;
     const mid=sp.position.clone().add(player.position).multiplyScalar(.5);
     camera.position.lerp(new THREE.Vector3(mid.x,2.6,mid.z+5.6),.08);
     camera.lookAt(sp.position.x,1.25,sp.position.z);

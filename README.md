@@ -4,7 +4,7 @@ Learn Japanese by fighting through Artheria. Immersion-first language
 learning module: comprehensible input (i+1) + output + feedback + spaced
 repetition, disguised as an RPG.
 
-**Current version: v0.9.0** — song-lyrics bard by the fireplace: listen, guess the meaning, fill the cloze word (さくら さくら / 故郷， public domain; personal packs documented in docs/SONGS.md, never committed). — vertical slice. HD-2D tavern room (Three.js,
+**Current version: v1.0.0** — tavern complete: dummy battle, Af-chan + mom register practice with unlock scenes, song-lyrics bard, 3 patrons (casual drunk, polite traveler, dialect-lite old regular), notice-board quest, innkeeper, cat, and the cellar inscription gate opening a 3-round direction drill vs the dummy's echo (reward: 地下 + notebook stamp, persisted). HD-2D tavern room (Three.js,
 responsive mouse + touch) with a haunted talking training dummy.
 
 - Explore the tavern (WASD / arrows / touch stick), talk to the dummy (E).
@@ -17,6 +17,10 @@ responsive mouse + touch) with a haunted talking training dummy.
 - Scaffold fades with mastery: kanji + kana + romaji → kanji + kana → kanji.
 - Notebook tracks words and mastery. Progress persists in localStorage (save format v1); Reset progress button clears it.
 - Af-chan (casual) and her mom (respectful) unlock special scenes at meter 25/50/75/100. Register 練習 button (both meters 8+) drills the same meaning in casual vs respectful form.
+- Patrons at the tables drill other registers (slang / teineigo / dialect-lite), meter-free, each teaches a word. Bard by the fireplace: listen, guess, cloze (さくら さくら / 故郷， public domain; personal packs in docs/SONGS.md, never committed).
+- Cellar door opens at 6 notebook words: dark room, 3 correct dodges vs the echo, stamp persists in save format v1.
+
+**Pending post-1.0:** native-speaker validation of all phrase sets (still marked unvalidated in-game), pre-generated character TTS replacing browser speechSynthesis, Tripo GLB props replacing procedural low-poly. Tavern scope is complete; expansions (town, dungeon floors, work/city keigo) build on core/.
 
 Run: serve this folder statically, e.g. `python3 -m http.server 8000`,
 then open http://localhost:8000
