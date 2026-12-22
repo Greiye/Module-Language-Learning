@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.2
+- Player 8-direction facing: sprite now turns with movement vector (profile/back/three-quarter views), idle keeps last facing; battle/cellar set east profile facing the dummy. Previously player was static front-facing in all directions.
+
+## v1.0.1
+- Fix HP loss showing after a successful dodge: held movement-arrow auto-repeat no longer answers the next dodge phase (fresh press required), 180ms deadline grace so a correct input at the timer boundary counts as a dodge, stale dodge buttons cleared on answer. Successful dodge = zero HP loss.
+- Fix backdrop strip above tavern walls in dialogue/battle cameras: walls/beams raised 5 -> 8, scene plate fitted inside back wall (14x7.84, floor to y=7.84).
+- Fix interaction targeting: single nearest-interactable resolver shared by prompt and E/tap; truly nearest NPC/examinable/dummy within radius wins instead of fixed priority order.
+- HUD crowding: Notebook/Record/Photo/Register/Reset grouped into compact wrapping toolbar; under 640px toolbar wraps beside title and meters take a full-width row below, clear of dialogue.
+- Player sprite replaced with Michael 8-direction pixel sprite (199px tall per facing, same native height as Af-chan; black tee, charcoal pants). DIR_ASPECT player row updated to new trimmed widths; world scale unchanged (2.1).
+
 ## v1.0.0
 - Tavern complete. Other patrons: 3 meter-free NPCs at tables with distinct registers — casual drunk ゴロー (slang, teaches 乾杯), polite traveler (teineigo, teaches 駅), old regular (dialect-lite, teaches 昔). 6 phrases each, same 4-choice engine, correct reply adds word + mastery. Content in content/ja-tavern.json patrons[] + embedded fallback, unvalidated. Core: core/patrons.js.
 - Cellar: inscription gate (6 words) now enters cellar mode — darker room tint, 3-round direction drill vs dummy echo reusing battle dodge (wrong repeats, no HP loss, Esc leaves), reward 地下 vocab + "cellar cleared" notebook stamp persisted additively in save format v1 (cellarCleared). Core: core/cellar.js.
