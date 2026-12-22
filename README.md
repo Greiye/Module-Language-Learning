@@ -25,3 +25,5 @@ and versioning: [docs/PLAN.md](docs/PLAN.md)
 
 Assets: procedural canvas sprites and Three.js geometry — no external
 asset files. Three.js via CDN (unpkg).
+
+<!-- deploy retry 2026-12-21 -->
