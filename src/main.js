@@ -1,23 +1,19 @@
 import * as THREE from 'three';
 import * as LP from './lowpoly.js';
+import { DIRECTIONS as CORE_DIRECTIONS, STROKES, VOCAB as CORE_VOCAB,
+  createMastery, recordSuccess, scaffoldText, ghostLevel as coreGhostLevel,
+  dodgeWindowMs, buildChoices, applyMeter, loadContentPack, npcsFromPack, DEFAULT_PACK }
+  from '../core/index.js';
+let DIRECTIONS=CORE_DIRECTIONS;
+let VOCAB=CORE_VOCAB;
+let npcs=npcsFromPack(DEFAULT_PACK);
+loadContentPack().then(pack=>{ DIRECTIONS=pack.directions; VOCAB=pack.vocab; npcs=npcsFromPack(pack); });
 
 // v0.5.0 generated art assets. v0.4.0 room build-outs. v0.3.2 recorder. v0.3.0 Af-chan + mom. v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
 // Dodge QTE = comprehension. Riposte = production (reply > translate).
-const DIRECTIONS = [
-  { id:'left',  kanji:'左', kana:'ひだり', romaji:'hidari', gloss:'left',       reply:'左ですね！', key:'ArrowLeft' },
-  { id:'right', kanji:'右', kana:'みぎ',   romaji:'migi',   gloss:'right',      reply:'右ですね！', key:'ArrowRight' },
-  { id:'up',    kanji:'上', kana:'うえ',   romaji:'ue',     gloss:'up / above', reply:'上ですね！', key:'ArrowUp' },
-  { id:'down',  kanji:'下', kana:'した',   romaji:'shita',  gloss:'down / below',reply:'下ですね！', key:'ArrowDown' },
-];
-const STROKES={
- left:[[[.62,.12],[.38,.42]],[[.2,.4],[.82,.4]],[[.5,.4],[.5,.9]],[[.5,.62],[.28,.85]],[[.5,.62],[.74,.88]]],
- right:[[[.2,.28],[.8,.28]],[[.5,.28],[.5,.55]],[[.3,.55],[.7,.55],[.7,.85],[.3,.85],[.3,.55]]],
- up:[[[.5,.12],[.5,.88]],[[.22,.34],[.78,.34]],[[.18,.82],[.82,.82]]],
- down:[[[.18,.2],[.82,.2]],[[.5,.2],[.5,.86]],[[.34,.66],[.5,.86],[.66,.66]]],
-};
 const state = {
   mode:'explore', playerHp:100, dummyHp:100,
-  mastery:Object.fromEntries(DIRECTIONS.map(d=>[d.id,0])),
+  mastery:createMastery(DIRECTIONS.map(d=>d.id)),
   seen:new Set(), current:null, deadline:0, windowMs:0, phase:null, busy:false,
 };
 const $ = id => document.getElementById(id);
@@ -280,12 +276,7 @@ function interact(){
   speak('かかしだ。日本語で戦おう！');
   choices([{label:'はじめる Start',fn:()=>nextAttack()},{label:'やめる Leave',fn:endBattle}]);
 }
-function scaffold(d){
-  const m=state.mastery[d.id];
-  if(m>=4) return `${d.kanji}！`;
-  if(m>=2) return `${d.kanji}（${d.kana}）！`;
-  return `${d.kanji}（${d.kana} · ${d.romaji}）！`;
-}
+function scaffold(d){ return scaffoldText(d,state.mastery); }
 function nextAttack(repeat=null){
   if(state.mode!=='battle') return;
   if(state.dummyHp<=0) return win();
@@ -293,7 +284,7 @@ function nextAttack(repeat=null){
   const d=repeat||DIRECTIONS[Math.floor(Math.random()*DIRECTIONS.length)];
   state.current=d; state.seen.add(d.id); state.phase='dodge'; state.busy=false;
   const m=state.mastery[d.id];
-  state.windowMs=repeat?5200:clamp(4200-m*450,1800,4200);
+  state.windowMs=dodgeWindowMs(state.mastery,d.id,!!repeat);
   state.deadline=performance.now()+state.windowMs;
   $('timerWrap').classList.remove('hidden');
   say(scaffold(d), repeat?`Slower: ${d.kana} = ${d.gloss}. Dodge ${d.gloss}!`:'Dodge! Arrows / swipe');
@@ -305,7 +296,7 @@ function answerDodge(key){
   state.busy=true; state.phase=null; $('timerWrap').classList.add('hidden');
   const d=state.current;
   if(key===d.key){
-    state.mastery[d.id]++;
+    recordSuccess(state.mastery,d.id);
     const tx=BATTLE_X+(d.id==='left'?-1.2:d.id==='right'?1.2:0);
     const ty=d.id==='up'?1.6:d.id==='down'?.62:1.05;
     const sx=player.position.x;
@@ -342,7 +333,7 @@ function hit(dmg,correct){
   state.busy=true; state.phase=null;
   const d=state.current;
   if(correct){
-    state.dummyHp-=dmg; state.mastery[d.id]++;
+    state.dummyHp-=dmg; recordSuccess(state.mastery,d.id);
     shake=dmg>=25?.5:.3; flash(dummy,0xffe08a);
     burst(dummy.position.clone().add(new THREE.Vector3(0,.3,0)));
     tween(320,k=>{ dummy.rotation.z=Math.sin(k*Math.PI)*.34;
@@ -394,7 +385,7 @@ function showNotebook(){
 // ---------- Kanji drawing strike (v0.2, item 7) ----------
 const drawCanvas=$('drawCanvas'), dctx=drawCanvas.getContext('2d');
 let drawn=[], drawing=false, drawStart=0;
-function ghostLevel(d){ const m=state.mastery[d.id]; return m>=5?0:m>=3?1:2; }
+function ghostLevel(d){ return coreGhostLevel(state.mastery,d.id); }
 function renderGhost(progress=1){
   const d=state.current, lvl=ghostLevel(d), W=drawCanvas.width;
   dctx.clearRect(0,0,W,W);
@@ -474,44 +465,6 @@ $('drawDone').addEventListener('click',()=>{
 
 
 // ---------- v0.3.0 Af-chan + mom ----------
-const AFU=[
- ['あ、来た！','Oh, you came!','あいたかった','I missed you','お会いできて光栄です'],
- ['今日はどうだった？','How was today?','ありがとう、うれしい','Thanks, I am happy','ありがとうございます、嬉しいです'],
- ['ねえ、見て','Hey, look','かわいいね','You are cute','可愛いですね'],
- ['新しい服、どう？','New clothes, how are they?','きれいだね','You are beautiful','綺麗ですね'],
- ['ずっとここにいたいな','I want to stay here forever','いっしょに いよう','Let us stay together','一緒にいましょう'],
- ['手、寒い…','My hand is cold...','てを つないで いい？','Can I hold your hand?','手をつないでもよろしいですか？'],
- ['大丈夫？顔色悪いよ','Are you okay? You look pale','だいじょうぶ、ありがとう','I am okay, thanks','大丈夫です、ありがとうございます'],
- ['明日も来る？','Coming tomorrow too?','また あしたね','See you tomorrow','また明日お会いしましょう'],
- ['無理してない？','You are not pushing yourself?','むりしないでね','Do not push yourself (to her)','ご無理なさらないでください'],
- ['好き？','Do you like me?','すきだよ','I like you','好きです'],
- ['キャンプ行きたいな','I want to go camping','いっしょに 行こう','Let us go together','一緒に行きましょう'],
- ['今日楽しかった','Today was fun','ぼくも楽しかった','Me too, it was fun','私も楽しかったです'],
-];
-const MOM=[
- ['いらっしゃい、どうぞ入って','Welcome, please come in','お邪魔します','I intrude (entering)','お邪魔するよ'],
- ['ご飯できたわよ','Dinner is ready','いただきます','Before eating','いただくよ'],
- ['味はどう？','How is the taste?','とてもおいしいです','It is very delicious','すごくうまい'],
- ['これは煮物よ','This is nimono','作り方を教えていただけますか？','Could you teach me the recipe?','作り方教えて'],
- ['おかわりは？','Seconds?','もう少し頂いてもいいですか？','May I have a little more?','もっとちょうだい'],
- ['もう食べられない？','Cannot eat more?','もうお腹いっぱいです。ごちそうさまでした','I am full, thank you for the meal','もう無理、ごちそうさま'],
- ['片付けは私がするわ','I will clean up','洗い物をさせてください','Please let me do the dishes','洗い物するよ'],
- ['何か手伝う？','Need help with something?','何かお手伝いできることはありますか？','Is there anything I can help with?','何か手伝おうか？'],
- ['重いでしょう','That must be heavy','お持ちします','I will carry that (humble)','持つよ'],
- ['立ってないで座って','Do not stand, sit','どうぞお座りください','Please, have a seat (to her)','座って'],
- ['最近どう？','How have you been?','いかがお過ごしですか？','How have you been? (respectful)','最近どう？'],
- ['趣味は絵なの','My hobby is painting','素晴らしいですね','That is wonderful','すごいね'],
- ['これ、私が作ったの','I made this','どなたが作られたんですか？','Who made this? (respectful)','誰が作ったの？'],
- ['日本語、勉強してるの？','Studying Japanese?','日本語を勉強しています。まだ上手じゃありませんが、頑張ります','I am studying. Not good yet, but I will do my best','日本語勉強してる。まだ下手だけど頑張る'],
- ['それは何て言うの？','How do you say that?','これは日本語で何と言いますか？','How do you say this in Japanese?','これは日本語で何て言うの？'],
- ['もう帰るの？','Leaving already?','お邪魔しました、ありがとうございました','Thank you for having me (leaving)','じゃあね、ありがとう'],
-];
-const npcs={
- afu:{name:'Af-chan',data:AFU,meter:'affection',pitch:1.35,rate:.95,
-   good:'えへへ、うれしい！',bonk:'かたいよ〜！もっと普通に話して？',wrong:'え？どういうこと？'},
- mom:{name:'お母さん',data:MOM,meter:'approval',pitch:.85,rate:.8,
-   good:'まあ、丁寧ね。嬉しいわ。',bonk:'あら…もう少し丁寧にね。',wrong:'あら、どういう意味かしら？'},
-};
 state.affection=0; state.approval=0; state.npc=null; state.npcIdx={afu:0,mom:0};
 function speakAs(text,npc){
   try{ const u=new SpeechSynthesisUtterance(text); u.lang='ja-JP';
@@ -526,9 +479,8 @@ function setMeters(){
 }
 function talkNpc(kind){
   const npc=npcs[kind]; state.npc=kind; state.mode='talk'; state.phase='talk';
-  const i=state.npcIdx[kind]%npc.data.length;
-  const [line,sub,correct,gloss,register]=npc.data[i];
-  const others=shuffle(npc.data.filter((_,j)=>j!==i)).slice(0,2).map(x=>x[2]);
+  const built=buildChoices({phrases:npc.data},state.npcIdx[kind]);
+  const {line,sub,gloss}=built;
   $('speaker').textContent=npc.name;
   say(line,`${sub} · Reply: "${gloss}" · phrases unvalidated`);
   speakAs(line,npc);
@@ -536,12 +488,7 @@ function talkNpc(kind){
   const baseY=sprite.position.y;
   tween(500,k=>{sprite.position.y=baseY+Math.abs(Math.sin(k*Math.PI*3))*.09;},
     ()=>sprite.position.y=baseY);
-  choices(shuffle([
-    {label:correct,fn:()=>answerNpc('good')},
-    {label:register,fn:()=>answerNpc('bonk')},
-    {label:others[0],fn:()=>answerNpc('wrong')},
-    {label:others[1],fn:()=>answerNpc('wrong')},
-  ]));
+  choices(built.choices.map(c=>({label:c.label,fn:()=>answerNpc(c.kind)})));
 }
 function answerNpc(kind){
   if(state.phase!=='talk') return;
@@ -549,12 +496,12 @@ function answerNpc(kind){
   const npc=npcs[state.npc];
   const sprite=state.npc==='afu'?afuSprite:momSprite;
   if(kind==='good'){
-    state[npc.meter]=clamp(state[npc.meter]+4,0,100);
+    state[npc.meter]=applyMeter(state[npc.meter],'good');
     burst(sprite.position.clone().add(new THREE.Vector3(0,.7,0)),
       state.npc==='afu'?0xff8fb3:0xc5e08a,16);
     tween(600,k=>{sprite.rotation.z=Math.sin(k*Math.PI)*.12;},()=>sprite.rotation.z=0);
   }else if(kind==='bonk'){
-    state[npc.meter]=clamp(state[npc.meter]-2,0,100);
+    state[npc.meter]=applyMeter(state[npc.meter],'bonk');
     tween(600,k=>{sprite.rotation.z=Math.sin(k*Math.PI*4)*.09;},()=>sprite.rotation.z=0);
   }
   setMeters();
@@ -571,11 +518,6 @@ function answerNpc(kind){
 
 
 // ---------- v0.4.0 room build-outs ----------
-const VOCAB=[
- ['酒','さけ','sake / alcohol'],['水','みず','water'],['猫','ねこ','cat'],
- ['店','みせ','shop'],['魚','さかな','fish'],['肉','にく','meat'],
- ['飯','めし','meal / rice'],['金','かね','money'],
-];
 state.vocab=new Set(); state.questDone=false;
 const examinables=[
  {id:'board',pos:new THREE.Vector3(-6.4,1.2,-3),label:'掲示板を読む Read notice board',
