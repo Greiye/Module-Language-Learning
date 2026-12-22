@@ -534,8 +534,9 @@ function talkNpc(kind){
   say(line,`${sub} · Reply: "${gloss}" · phrases unvalidated`);
   speakAs(line,npc);
   const sprite=kind==='afu'?afuSprite:momSprite;
-  tween(500,k=>{sprite.position.y=1.05+Math.abs(Math.sin(k*Math.PI*3))*.09;},
-    ()=>sprite.position.y=1.05);
+  const baseY=sprite.position.y;
+  tween(500,k=>{sprite.position.y=baseY+Math.abs(Math.sin(k*Math.PI*3))*.09;},
+    ()=>sprite.position.y=baseY);
   choices(shuffle([
     {label:correct,fn:()=>answerNpc('good')},
     {label:register,fn:()=>answerNpc('bonk')},
@@ -695,6 +696,13 @@ function tick(){
     $('prompt').classList.toggle('hidden',!nearWho);
     camera.position.lerp(new THREE.Vector3(player.position.x*.55,5.6,player.position.z+8.2),.06);
     camera.lookAt(player.position.x*.7,1.1,player.position.z-2.4);
+  }else if(state.mode==='talk'&&state.npc){
+    $('prompt').classList.add('hidden');
+    // Dialogue camera: frame the speaker, player over shoulder.
+    const sp=state.npc==='afu'?afuSprite:momSprite;
+    const mid=sp.position.clone().add(player.position).multiplyScalar(.5);
+    camera.position.lerp(new THREE.Vector3(mid.x,2.6,mid.z+5.6),.08);
+    camera.lookAt(sp.position.x,1.25,sp.position.z);
   }else{
     $('prompt').classList.add('hidden');
     // Storm-style arena camera: behind player, dummy centered.
