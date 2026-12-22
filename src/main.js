@@ -36,7 +36,7 @@ function speak(text, rate=.85){
 
 // ---------- Three.js HD-2D room ----------
 const canvas=$('game');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;
 const scene=new THREE.Scene();
@@ -744,15 +744,33 @@ $('recordBtn').addEventListener('click',()=>{
     recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
     recChunks=[];
     recorder.ondataavailable=e=>e.data.size&&recChunks.push(e.data);
-    recorder.onstop=()=>{
+    recorder.onstop=async()=>{
       const blob=new Blob(recChunks,{type:'video/webm'});
-      const a=document.createElement('a');
-      a.href=URL.createObjectURL(blob);
-      a.download='tavern-dummy-clip.webm'; a.click();
+      await shareOrDownload(blob,'tavern-dummy-clip.webm','video/webm');
       recorder=null; $('recordBtn').textContent='● Record';
     };
     recorder.start();
     $('recordBtn').textContent='■ Stop';
   }catch(e){ $('recordBtn').textContent='Record unsupported'; }
 });
+// Photo & clip sharing: Web Share API with download fallback.
+// Gives AI PR review / automated testing direct visual context.
+async function shareOrDownload(blob,name,type){
+  const file=new File([blob],name,{type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file],title:'Tavern Dummy',text:'Module Language Learning capture'}); return; }
+    catch(e){ if(e.name==='AbortError') return; }
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function capturePhoto(){
+  renderer.render(scene,camera);
+  canvas.toBlob(async blob=>{
+    if(blob) await shareOrDownload(blob,'tavern-dummy-photo.png','image/png');
+  },'image/png');
+}
+$('photoBtn').addEventListener('click',capturePhoto);
+addEventListener('keydown',e=>{ if(e.key==='p'||e.key==='P') capturePhoto(); });
 setBars(); setMeters(); tick();
