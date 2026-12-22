@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import * as LP from './lowpoly.js';
 import { DIRECTIONS as CORE_DIRECTIONS, STROKES, VOCAB as CORE_VOCAB,
   createMastery, recordSuccess, scaffoldText, ghostLevel as coreGhostLevel,
-  dodgeWindowMs, buildChoices, applyMeter, loadContentPack, npcsFromPack, DEFAULT_PACK }
+  dodgeWindowMs, buildChoices, applyMeter, loadContentPack, npcsFromPack, DEFAULT_PACK,
+  defaultStorage, stateFromSave, createAutosaver }
   from '../core/index.js';
 let DIRECTIONS=CORE_DIRECTIONS;
 let VOCAB=CORE_VOCAB;
@@ -14,8 +15,22 @@ loadContentPack().then(pack=>{ DIRECTIONS=pack.directions; VOCAB=pack.vocab; npc
 const state = {
   mode:'explore', playerHp:100, dummyHp:100,
   mastery:createMastery(DIRECTIONS.map(d=>d.id)),
+  affection:0, approval:0, vocab:new Set(), questDone:false, hasFish:false,
   seen:new Set(), current:null, deadline:0, windowMs:0, phase:null, busy:false,
 };
+// v0.7.0 persistence: restore progress, autosave (debounced) on change.
+const saveStorage=defaultStorage();
+{
+  const restored=stateFromSave(saveStorage.load());
+  state.mastery={...state.mastery,...restored.mastery};
+  state.affection=restored.affection; state.approval=restored.approval;
+  state.vocab=restored.vocab; state.questDone=restored.questDone;
+  state.hasFish=restored.hasFish;
+  state.seen=new Set(Object.keys(state.mastery).filter(id=>state.mastery[id]>0));
+}
+const autosaver=createAutosaver(saveStorage,()=>state,500);
+const scheduleSave=()=>autosaver.schedule();
+addEventListener('beforeunload',()=>autosaver.flush());
 const $ = id => document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const shuffle=a=>[...a].sort(()=>Math.random()-.5);
@@ -207,6 +222,15 @@ canvas.addEventListener('pointerup',e=>{
 $('interactBtn').addEventListener('click',interact);
 $('notebookBtn').addEventListener('click',showNotebook);
 $('closeNotebook').addEventListener('click',()=>$('notebook').classList.add('hidden'));
+$('resetBtn').addEventListener('click',()=>{
+  if(!confirm('Reset all progress? Mastery, meters, vocab and quest will be cleared.')) return;
+  autosaver.cancel(); saveStorage.clear();
+  state.mastery=createMastery(DIRECTIONS.map(d=>d.id));
+  state.affection=0; state.approval=0; state.vocab=new Set();
+  state.questDone=false; state.hasFish=false; state.seen=new Set();
+  state.npcIdx={afu:0,mom:0};
+  setMeters(); $('notebook').classList.add('hidden');
+});
 
 function resize(){
   renderer.setSize(innerWidth,innerHeight,false);
@@ -251,7 +275,7 @@ function choices(list){
   for(const c of list){
     const b=document.createElement('button'); b.type='button';
     b.innerHTML=c.label+(c.dmg?`<span class="dmg">${c.dmg}</span>`:'');
-    b.addEventListener('click',c.fn); boxEl.appendChild(b);
+    b.addEventListener('click',()=>{ c.fn(); scheduleSave(); }); boxEl.appendChild(b);
   }
 }
 const BATTLE_X=-.85; // player stands left of dummy so sprites do not overlap in arena camera
@@ -296,7 +320,7 @@ function answerDodge(key){
   state.busy=true; state.phase=null; $('timerWrap').classList.add('hidden');
   const d=state.current;
   if(key===d.key){
-    recordSuccess(state.mastery,d.id);
+    recordSuccess(state.mastery,d.id); scheduleSave();
     const tx=BATTLE_X+(d.id==='left'?-1.2:d.id==='right'?1.2:0);
     const ty=d.id==='up'?1.6:d.id==='down'?.62:1.05;
     const sx=player.position.x;
@@ -333,7 +357,7 @@ function hit(dmg,correct){
   state.busy=true; state.phase=null;
   const d=state.current;
   if(correct){
-    state.dummyHp-=dmg; recordSuccess(state.mastery,d.id);
+    state.dummyHp-=dmg; recordSuccess(state.mastery,d.id); scheduleSave();
     shake=dmg>=25?.5:.3; flash(dummy,0xffe08a);
     burst(dummy.position.clone().add(new THREE.Vector3(0,.3,0)));
     tween(320,k=>{ dummy.rotation.z=Math.sin(k*Math.PI)*.34;
@@ -465,7 +489,7 @@ $('drawDone').addEventListener('click',()=>{
 
 
 // ---------- v0.3.0 Af-chan + mom ----------
-state.affection=0; state.approval=0; state.npc=null; state.npcIdx={afu:0,mom:0};
+state.npc=null; state.npcIdx={afu:0,mom:0};
 function speakAs(text,npc){
   try{ const u=new SpeechSynthesisUtterance(text); u.lang='ja-JP';
     u.pitch=npc.pitch; u.rate=npc.rate;
@@ -504,7 +528,7 @@ function answerNpc(kind){
     state[npc.meter]=applyMeter(state[npc.meter],'bonk');
     tween(600,k=>{sprite.rotation.z=Math.sin(k*Math.PI*4)*.09;},()=>sprite.rotation.z=0);
   }
-  setMeters();
+  setMeters(); scheduleSave();
   const [line,sub,correct,gloss]=npc.data[state.npcIdx[state.npc]%npc.data.length];
   say(npc[kind],kind==='good'?`+4 ${npc.meter} · "${correct}" = ${gloss}`:
     kind==='bonk'?`Register bonk −2. Say: 「${correct}」`:`No gain. Say: 「${correct}」= ${gloss}`);
@@ -518,7 +542,6 @@ function answerNpc(kind){
 
 
 // ---------- v0.4.0 room build-outs ----------
-state.vocab=new Set(); state.questDone=false;
 const examinables=[
  {id:'board',pos:new THREE.Vector3(-6.4,1.2,-3),label:'掲示板を読む Read notice board',
   run(){ state.mode='talk'; state.phase='board'; $('speaker').textContent='掲示板';
