@@ -887,7 +887,7 @@ function finishSong(){
 const examinables=[
  {id:'board',pos:new THREE.Vector3(-6.4,1.2,-3),label:'掲示板を読む Read notice board',
   run(){ state.mode='talk'; state.phase='board'; $('speaker').textContent='掲示板';
-    say('「猫を探しています。魚をください。」','Notice: "Looking for a cat. Please bring fish." Read it right to unlock the quest.');
+    say('「猫を探しています。魚を持ってきてください。」','Notice: "Looking for a cat. Please bring fish." Read it right to unlock the quest.');
     choices(shuffle([
       {label:'Cat lost, bring fish',fn:()=>{state.questDone=true;state.vocab.add('猫');state.vocab.add('魚');
         say('クエスト開始！','Quest unlocked: find the tavern cat, it wants fish. 猫・魚 added to notebook.');
@@ -908,7 +908,7 @@ const examinables=[
         say('はい、水です。','Here is water. 水 added to notebook.');
         choices([{label:'酒場へ Back',fn:closeTalk}]);}},
       {label:'酒をください (Sake please)',fn:()=>{state.vocab.add('酒');
-        say('はい、酒です。飲み過ぎ注意。','Sake. Careful not to overdo it. 酒 added.');
+        say('はい、酒です。飲み過ぎに注意してください。','Sake. Careful not to overdo it. 酒 added.');
         choices([{label:'酒場へ Back',fn:closeTalk}]);}},
       {label:'何がおすすめですか？ (What do you recommend?)',fn:()=>{state.vocab.add('店');
         say('今日は魚がおすすめです。','Fish today. 店 added to notebook.');

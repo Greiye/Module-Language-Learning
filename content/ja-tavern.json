@@ -220,16 +220,16 @@
         [
           "あ、来た！",
           "Oh, you came!",
-          "あいたかった",
+          "会いたかった",
           "I missed you",
           "お会いできて光栄です"
         ],
         [
           "今日はどうだった？",
           "How was today?",
-          "ありがとう、うれしい",
-          "Thanks, I am happy",
-          "ありがとうございます、嬉しいです"
+          "楽しかったよ",
+          "It was fun",
+          "楽しかったです"
         ],
         [
           "ねえ、見て",
@@ -248,14 +248,14 @@
         [
           "ずっとここにいたいな",
           "I want to stay here forever",
-          "いっしょに いよう",
+          "一緒にいよう",
           "Let us stay together",
           "一緒にいましょう"
         ],
         [
           "手、寒い…",
           "My hand is cold...",
-          "てを つないで いい？",
+          "手をつないでもいい？",
           "Can I hold your hand?",
           "手をつないでもよろしいですか？"
         ],
@@ -269,16 +269,16 @@
         [
           "明日も来る？",
           "Coming tomorrow too?",
-          "また あしたね",
+          "うん、また明日ね",
           "See you tomorrow",
           "また明日お会いしましょう"
         ],
         [
           "無理してない？",
           "You are not pushing yourself?",
-          "むりしないでね",
-          "Do not push yourself (to her)",
-          "ご無理なさらないでください"
+          "大丈夫、無理してないよ",
+          "I am okay, I am not pushing myself",
+          "大丈夫です、無理していません"
         ],
         [
           "好き？",
@@ -334,7 +334,7 @@
               "Will you listen to my favorite song?"
             ],
             [
-              "あなたといると楽しい",
+              "一緒にいると楽しい",
               "Being with you is fun"
             ]
           ]
@@ -395,7 +395,7 @@
         ],
         [
           "ご飯できたわよ",
-          "Dinner is ready",
+          "The meal is ready",
           "いただきます",
           "Before eating",
           "いただくよ"
@@ -417,7 +417,7 @@
         [
           "おかわりは？",
           "Seconds?",
-          "もう少し頂いてもいいですか？",
+          "もう少しいただいてもいいですか？",
           "May I have a little more?",
           "もっとちょうだい"
         ],
@@ -436,8 +436,8 @@
           "洗い物するよ"
         ],
         [
-          "何か手伝う？",
-          "Need help with something?",
+          "手伝ってくれる？",
+          "Will you help me?",
           "何かお手伝いできることはありますか？",
           "Is there anything I can help with?",
           "何か手伝おうか？"
@@ -445,51 +445,51 @@
         [
           "重いでしょう",
           "That must be heavy",
-          "お持ちします",
+          "お荷物、お持ちします",
           "I will carry that (humble)",
           "持つよ"
         ],
         [
-          "立ってないで座って",
-          "Do not stand, sit",
+          "あら、立ったままでごめんなさいね",
+          "Oh, sorry to keep standing",
           "どうぞお座りください",
           "Please, have a seat (to her)",
           "座って"
         ],
         [
-          "最近どう？",
-          "How have you been?",
-          "いかがお過ごしですか？",
-          "How have you been? (respectful)",
-          "最近どう？"
+          "最近、元気？",
+          "How have you been lately?",
+          "おかげさまで元気です。お母さんはいかがですか？",
+          "I am well, thank you. And how are you, Mother?",
+          "元気だよ。お母さんは？"
         ],
         [
           "趣味は絵なの",
           "My hobby is painting",
-          "素晴らしいですね",
-          "That is wonderful",
+          "いい趣味ですね",
+          "That is a nice hobby",
           "すごいね"
         ],
         [
           "これ、私が作ったの",
           "I made this",
-          "どなたが作られたんですか？",
-          "Who made this? (respectful)",
-          "誰が作ったの？"
+          "お母さんが作られたんですか？素敵ですね",
+          "You made this, Mother? It is lovely",
+          "お母さんが作ったの？すごいね"
         ],
         [
           "日本語、勉強してるの？",
           "Studying Japanese?",
-          "日本語を勉強しています。まだ上手じゃありませんが、頑張ります",
+          "日本語を勉強しています。まだ上手ではありませんが、頑張ります",
           "I am studying. Not good yet, but I will do my best",
           "日本語勉強してる。まだ下手だけど頑張る"
         ],
         [
-          "それは何て言うの？",
-          "How do you say that?",
-          "これは日本語で何と言いますか？",
-          "How do you say this in Japanese?",
-          "これは日本語で何て言うの？"
+          "分からない言葉があったら聞いてね",
+          "If there is a word you do not know, ask me",
+          "ありがとうございます。これは日本語で何と言いますか？",
+          "Thank you. How do you say this in Japanese?",
+          "ありがとう。これは日本語で何て言うの？"
         ],
         [
           "もう帰るの？",
@@ -545,7 +545,7 @@
               "This is a photo of our family"
             ],
             [
-              "あなたも家族みたいなものよ",
+              "家族みたいなものよ",
               "You are like family to us now"
             ],
             [
@@ -609,7 +609,7 @@
     [
       "飯",
       "めし",
-      "meal / rice"
+      "cooked rice / meal"
     ],
     [
       "金",
@@ -643,7 +643,7 @@
       "casual": {
         "line": "入っていいよ！",
         "sub": "You can come in!",
-        "correct": "じゃましまーす",
+        "correct": "おじゃましまーす",
         "gloss": "Coming in! (playful)",
         "bonk": "お邪魔します"
       },
@@ -652,9 +652,9 @@
         "sub": "Welcome. Please come in.",
         "correct": "お邪魔します",
         "gloss": "Sorry to intrude",
-        "bonk": "じゃましまーす"
+        "bonk": "おじゃましまーす"
       },
-      "note": "お邪魔します is the polite set phrase for entering someone's home. じゃましまーす is the playful casual version for close people."
+      "note": "お邪魔します is the polite set phrase for entering someone's home. おじゃましまーす is the playful casual version for close people."
     },
     {
       "id": "delicious",
@@ -683,16 +683,16 @@
         "sub": "You are leaving already?",
         "correct": "また明日ね",
         "gloss": "See you tomorrow",
-        "bonk": "明日またお邪魔します"
+        "bonk": "明日またお邪魔してもいいですか？"
       },
       "respectful": {
         "line": "気をつけて帰ってね。",
         "sub": "Get home safely.",
-        "correct": "明日またお邪魔します",
-        "gloss": "I will visit again tomorrow",
+        "correct": "明日またお邪魔してもいいですか？",
+        "gloss": "May I visit again tomorrow?",
         "bonk": "また明日ね"
       },
-      "note": "また明日ね is casual, ね softens it. To mom, 明日またお邪魔します frames tomorrow's visit politely as intruding again."
+      "note": "また明日ね is casual, ね softens it. To mom, 明日またお邪魔してもいいですか？ politely asks permission to visit again tomorrow."
     }
   ],
   "songs": [
@@ -720,7 +720,7 @@
           "japanese": "霞か雲か 朝日に匂う",
           "kana": "かすみか くもか あさひに におう",
           "romaji": "kasumi ka kumo ka asahi ni niou",
-          "gloss": "Is it mist, or clouds? Fragrant in the morning sun",
+          "gloss": "Is it mist, or clouds? Fragrant and glowing in the morning sun",
           "cloze": {
             "surface": "朝日",
             "word": "朝日",
@@ -746,7 +746,7 @@
           "japanese": "さくら さくら 弥生の空は 見わたす限り",
           "kana": "さくら さくら やよいの そらは みわたす かぎり",
           "romaji": "sakura sakura yayoi no sora wa miwatasu kagiri",
-          "gloss": "Cherry blossoms, cherry blossoms — under the March sky, as far as the eye can see",
+          "gloss": "Cherry blossoms, cherry blossoms — under the spring (Yayoi) sky, as far as the eye can see",
           "cloze": {
             "surface": "空",
             "word": "空",
@@ -765,7 +765,7 @@
       "origin": "1914 school song, public domain lyrics (Takano/Okano)",
       "lines": [
         {
-          "japanese": "兎追いし彼山 小鮒釣りし彼川",
+          "japanese": "兎追いし彼の山 小鮒釣りし彼の川",
           "kana": "うさぎ おいし かのやま こぶな つりし かの かわ",
           "romaji": "usagi oishi kano yama kobuna tsurishi kano kawa",
           "gloss": "That mountain where I chased rabbits, that river where I fished for small carp",
@@ -827,7 +827,7 @@
       "pitch": 0.8,
       "rate": 1.05,
       "good": "へへ、わかってるじゃん！",
-      "bonk": "かてえなあ、もっと楽にいこうぜ",
+      "bonk": "かてえなぁ、もっと楽にいこうぜ",
       "wrong": "あ？なんだって？",
       "word": [
         "乾杯",
@@ -847,7 +847,7 @@
           "How about a drink?",
           "いいね、乾杯！",
           "Sounds good, cheers!",
-          "ぜひ、乾杯いたしましょう"
+          "ぜひ乾杯しましょう"
         ],
         [
           "この酒、うめえだろ？",
@@ -861,7 +861,7 @@
           "Did you see yesterday's match?",
           "見た見た、すごかった",
           "I saw it, it was amazing",
-          "拝見いたしました"
+          "拝見しました"
         ],
         [
           "もう一杯いくか？",
@@ -986,7 +986,7 @@
           "My back hurts, you see...",
           "大丈夫？座って",
           "Are you okay? Sit down",
-          "大丈夫でいらっしゃいますか"
+          "大丈夫ですか？どうぞお座りください"
         ],
         [
           "また来いよ、若いの",
