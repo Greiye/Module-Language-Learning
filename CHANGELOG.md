@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.5.0
+- Generated Japanese-Filipino tavern art kit implemented: character sprites (Af-chan, mom, innkeeper, dummy, cat, player), scene plate backdrop, props (maneki-neko, parol, andon). Full kit in assets/ with manifest.
+
+## v0.4.0
+- Room build-outs: notice board quest, innkeeper with clarification ordering, tavern cat that responds only to correct Japanese, examinable barrels teaching 8 tavern words, cellar door inscription gate at 6 words.
+
+## v0.3.3
+- Rename Afu-chan to Af-chan.
+
+## v0.3.2
+- In-game recorder: Record button captures canvas to WebM and downloads the clip.
+
+## v0.3.1
+- Talk prompt names the nearest NPC.
+
+## v0.3.0
+- Af-chan (12 casual phrases, affection meter) and mom (16 respectful phrases, approval meter) in tavern corners. Register bonks, reaction animation, pitch-shifted TTS. Phrases marked unvalidated pending native check.
+
+## v0.2.1
+- Fix overlapping stroke numbers on the draw ghost.
+
+## v0.2.0
+- Kanji drawing strike after a correct reply: ghost + stroke numbers fading by mastery, S/A/B/C form grade, 15-35 damage, soft time bonus.
+- Animations 2-7: dodge/riposte motion, serious bonk feedback, idle life (breathing lantern, dust), battle-start ritual every fight with tables sliding back, kanji trail. Medium screen shake. Character animation lands with the v0.3 cast.
+
+## v0.1.1
+- Fix direction call showing `undefined`: Start button click event was passed as the repeat argument.
+
 ## v0.1.0 — Vertical slice: tavern dummy
 - HD-2D tavern room in Three.js, responsive mouse + touch.
 - Haunted talking training dummy; Storm-style battle camera.

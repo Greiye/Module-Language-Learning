@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import * as LP from './lowpoly.js';
 
-// v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
+// v0.5.0 generated art assets. v0.4.0 room build-outs. v0.3.2 recorder. v0.3.0 Af-chan + mom. v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
 // Dodge QTE = comprehension. Riposte = production (reply > translate).
 const DIRECTIONS = [
   { id:'left',  kanji:'左', kana:'ひだり', romaji:'hidari', gloss:'left',       reply:'左ですね！', key:'ArrowLeft' },
@@ -8,6 +9,12 @@ const DIRECTIONS = [
   { id:'up',    kanji:'上', kana:'うえ',   romaji:'ue',     gloss:'up / above', reply:'上ですね！', key:'ArrowUp' },
   { id:'down',  kanji:'下', kana:'した',   romaji:'shita',  gloss:'down / below',reply:'下ですね！', key:'ArrowDown' },
 ];
+const STROKES={
+ left:[[[.62,.12],[.38,.42]],[[.2,.4],[.82,.4]],[[.5,.4],[.5,.9]],[[.5,.62],[.28,.85]],[[.5,.62],[.74,.88]]],
+ right:[[[.2,.28],[.8,.28]],[[.5,.28],[.5,.55]],[[.3,.55],[.7,.55],[.7,.85],[.3,.85],[.3,.55]]],
+ up:[[[.5,.12],[.5,.88]],[[.22,.34],[.78,.34]],[[.18,.82],[.82,.82]]],
+ down:[[[.18,.2],[.82,.2]],[[.5,.2],[.5,.86]],[[.34,.66],[.5,.86],[.66,.66]]],
+};
 const state = {
   mode:'explore', playerHp:100, dummyHp:100,
   mastery:Object.fromEntries(DIRECTIONS.map(d=>[d.id,0])),
@@ -52,9 +59,10 @@ box(14,5,.4,0x8a6a4a,0,2.5,-6.2); box(.4,5,12,0x7d5f42,-7,2.5,0); box(.4,5,12,0x
 // beams, bar, tables, barrels, fireplace
 for(const x of[-5,0,5]) box(.35,5,.35,0x4a2f18,x,2.5,-5.9);
 box(5,1.15,1,0x5a3a1e,4.2,.58,-5.2); box(5.3,.14,1.25,0x8a5a30,4.2,1.22,-5.2);
+const tables=[];
 for(const [x,z] of [[-4.4,-1.5],[4.6,.8],[-4.8,2.8]]){
   const top=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,.14,20),mat(0x8a5a30));
-  top.position.set(x,.95,z); top.castShadow=top.receiveShadow=true; scene.add(top);
+  top.position.set(x,.95,z); top.castShadow=top.receiveShadow=true; scene.add(top); tables.push({top,x,z});
   box(.22,.95,.22,0x4a2f18,x,.48,z);
 }
 for(const [x,z] of [[6,-3.4],[5.2,-3.6],[-6.2,3.8]]){
@@ -75,6 +83,73 @@ function sprite(draw,w=256,h=320,scale=1.7){
     new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
   m.castShadow=true; scene.add(m); return m;
 }
+const texLoader=new THREE.TextureLoader();
+function texSprite(path,scale=1.7,aspect=.62){
+  const tex=texLoader.load(path); tex.colorSpace=THREE.SRGBColorSpace; tex.magFilter=THREE.NearestFilter;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(scale*aspect,scale),
+    new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,alphaTest:.08}));
+  m.userData.baseAspect=aspect;
+  scene.add(m); return m;
+}
+const DIRS=['south','southeast','east','northeast','north','northwest','west','southwest'];
+// true w/h of each sliced direction sprite, same order as DIRS; slices are
+// trimmed per direction, so one plane aspect would stretch some facings
+const DIR_ASPECT={
+  'af-chan':[.289,.289,.258,.286,.289,.292,.292,.292],
+  'mom':[.393,.557,.521,.388,.471,.385,.549,.362],
+  'innkeeper':[.427,.5,.5,.474,.466,.492,.315,.411],
+  'cat':[.565,.667,.668,.681,.684,.688,.69,.643]};
+function dirTextures(name){ return DIRS.map(d=>{ const t=texLoader.load(`assets/characters/${name}/${d}.png`);
+  t.colorSpace=THREE.SRGBColorSpace; t.magFilter=THREE.NearestFilter; return t; }); }
+const npcDirs={};
+function facePlayer(mesh,name){
+  if(!npcDirs[name]) npcDirs[name]=dirTextures(name);
+  const dx=player.position.x-mesh.position.x, dz=player.position.z-mesh.position.z;
+  let idx=Math.round(Math.atan2(dx,dz)/(Math.PI/4))%8; if(idx<0)idx+=8;
+  const map=[0,1,2,3,4,5,6,7];
+  if(mesh.userData.dir!==idx){ mesh.userData.dir=idx; mesh.material.map=npcDirs[name][map[idx]]; mesh.material.needsUpdate=true;
+    mesh.scale.x=DIR_ASPECT[name][idx]/mesh.userData.baseAspect; }
+}
+// tile textures: tatami floor overlay, capiz + shoji wall panels
+function tilePlane(path,w,h,x,y,z,ry=0,rx=0,repX=1,repY=1){
+  const t=texLoader.load(path); t.colorSpace=THREE.SRGBColorSpace;
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(repX,repY);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.9}));
+  m.position.set(x,y,z); m.rotation.y=ry; m.rotation.x=rx; scene.add(m); return m;
+}
+tilePlane('assets/tiles/tatami.png',14,12,0,.015,0,0,-Math.PI/2,7,6);
+tilePlane('assets/tiles/capiz-window.png',4.4,2.6,-4.6,2.7,-5.96,0,0,2,1);
+tilePlane('assets/tiles/shoji.png',3.4,2.6,-.6,2.7,-5.96,0,0,2,1);
+tilePlane('assets/tiles/banig.png',3,2.2,-6.96,2.5,1.5,Math.PI/2,0,1,1);
+tilePlane('assets/tiles/noren-indigo.png',2.2,1.4,6.96,3.1,-2,-Math.PI/2,0,1,1);
+// remaining prop sprites placed in room
+const propSpots=[['daruma',.55,6.5,1.5,-5.2,.852],['ema-plaque',.6,-6.6,2.9,-1.2,.891],['halo-halo',.5,-3.9,1.0,1.8,.65],
+['tokkuri',.45,-4.9,.95,2.1,.826],['palayok',.65,6.3,.45,-3.6,.931],['crate',.8,-6.2,.45,4.4,1.227],
+['menu-board',.95,1.6,2.9,-5.9,.846],['sake-barrel',.8,-6.1,.55,-5.2,.891]];
+for(const [name,scale,x,y,z,aspect] of propSpots){
+  const sp=texSprite(`assets/props/${name}.png`,scale,aspect); sp.position.set(x,y,z);
+}
+// low-poly concept assets in room
+const lpCounter=LP.counter(); lpCounter.position.set(4.2,0,-5.2); scene.add(lpCounter);
+const lpNoren=LP.noren(); lpNoren.position.set(4.2,3.6,-4.55); scene.add(lpNoren);
+const lpParol=LP.parolLantern(); lpParol.position.set(-3,3.7,-2); scene.add(lpParol);
+const lpParol2=LP.parolLantern(); lpParol2.position.set(2.6,3.9,-3.2); lpParol2.scale.setScalar(.8); scene.add(lpParol2);
+const lpAndon=LP.andonLantern(); lpAndon.position.set(-4.4,1.15,-1.5); scene.add(lpAndon);
+const lpBarrel=LP.sakeBarrel(); lpBarrel.position.set(6.1,0,-4.6); scene.add(lpBarrel);
+const lpBarrel2=LP.sakeBarrel(); lpBarrel2.position.set(5.2,0,-4.8); lpBarrel2.scale.setScalar(.85); scene.add(lpBarrel2);
+const lpTable=LP.lowTable(); lpTable.position.set(-4.4,0,1.8); scene.add(lpTable);
+const lpStool=LP.stool(); lpStool.position.set(3.2,0,-4.1); scene.add(lpStool);
+const lpStool2=LP.stool(); lpStool2.position.set(5.2,0,-4.1); scene.add(lpStool2);
+const lpFire=LP.fireplace(); lpFire.position.set(-5.7,0,-5.55); scene.add(lpFire);
+const lpBoard=LP.noticeBoard(); lpBoard.position.set(-6.68,1.7,-3); lpBoard.rotation.y=Math.PI/2; scene.add(lpBoard);
+const lpBilao=LP.bilao(); lpBilao.position.set(-4.4,.62,1.8); scene.add(lpBilao);
+const lpManeki=LP.manekiNeko(); lpManeki.position.set(2.6,1.24,-5.1); lpManeki.scale.setScalar(.62); scene.add(lpManeki);
+const lpFloor=LP.tatamiFloor(); lpFloor.position.y=.02; scene.add(lpFloor);
+// backdrop plate + tatami floor texture
+const plateTex=texLoader.load('assets/scene/tavern-plate.jpg'); plateTex.colorSpace=THREE.SRGBColorSpace;
+const plate=new THREE.Mesh(new THREE.PlaneGeometry(15,8.4),
+  new THREE.MeshBasicMaterial({map:plateTex}));
+plate.position.set(0,3.4,-6.05); scene.add(plate);
 const player=sprite((g,w,h)=>{
   g.fillStyle='#2e4a6b'; g.beginPath(); g.moveTo(w*.5,h*.34); g.lineTo(w*.78,h*.96); g.lineTo(w*.22,h*.96); g.fill();
   g.fillStyle='#e8b98a'; g.beginPath(); g.arc(w*.5,h*.24,w*.17,0,7); g.fill();
@@ -87,8 +162,6 @@ const dummy=sprite((g,w,h)=>{
   g.beginPath(); g.moveTo(w*.5,h*.12); g.lineTo(w*.5,h*.97); g.stroke();
   g.beginPath(); g.moveTo(w*.08,h*.4); g.lineTo(w*.92,h*.4); g.stroke();
   g.fillStyle='#c9a35f'; g.beginPath(); g.ellipse(w*.5,h*.48,w*.27,h*.24,0,0,7); g.fill();
-  g.strokeStyle='#8a6a3f'; g.lineWidth=6;
-  for(let i=-2;i<3;i++){g.beginPath();g.moveTo(w*(.5+i*.1),h*.27);g.lineTo(w*(.5+i*.1),h*.69);g.stroke();}
   g.fillStyle='#e3c98f'; g.beginPath(); g.arc(w*.5,h*.15,w*.19,0,7); g.fill();
   g.fillStyle='#3a2617'; g.beginPath(); g.ellipse(w*.5,h*.05,w*.34,h*.07,0,0,7); g.fill();
   g.fillStyle='#241812'; g.beginPath(); g.arc(w*.43,h*.14,7,0,7); g.arc(w*.57,h*.14,7,0,7); g.fill();
@@ -96,7 +169,29 @@ const dummy=sprite((g,w,h)=>{
   g.fillStyle='#a33'; g.fillRect(w*.36,h*.4,w*.28,16);
 },256,340,1.9);
 dummy.position.set(0,1.25,-3.6);
+const afuSprite=texSprite('assets/characters/af-chan/south.png',2.35,.289);
+afuSprite.position.set(-4.4,1.18,-.4);
+const momSprite=texSprite('assets/characters/mom/south.png',1.9,.393);
+momSprite.position.set(5.6,1.05,-4.2);
+const innkeeperSprite=texSprite('assets/characters/innkeeper/south.png',2.0,.427);
+innkeeperSprite.position.set(4.2,1.05,-4.9);
+const catSprite=texSprite('assets/characters/cat/south.png',.85,.565);
+catSprite.position.set(-5.6,.55,3.6);
+box(.18,1.7,1.5,0x8a6a3f,-6.7,1.25,-3);
+const maneki=texSprite('assets/props/maneki-neko.png',.7,.767); maneki.position.set(2.6,1.65,-5.1);
+const parol=texSprite('assets/props/parol-lantern.png',1.1,.839); parol.position.set(-3,3.9,-2);
+const parol2=texSprite('assets/props/parol-lantern.png',.9,.839); parol2.position.set(3.4,4.0,-3.4);
+const andon=texSprite('assets/props/andon-lantern.png',.8,.722); andon.position.set(-4.4,1.5,-1.5);
+box(.16,2.2,1.3,0x3a2617,-6.75,1.1,1.5);
 
+const lantern=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),
+  new THREE.MeshBasicMaterial({color:0xffc978}));
+lantern.position.set(0,3.6,-1); scene.add(lantern);
+const dustGeo=new THREE.BufferGeometry();
+dustGeo.setAttribute('position',new THREE.BufferAttribute(
+  new Float32Array(Array.from({length:240},()=> (Math.random()-.5)*12)),3));
+const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xffe0b3,size:.035,transparent:true,opacity:.55}));
+dust.position.y=2; scene.add(dust);
 const keys={}; const stickVec={x:0,y:0};
 addEventListener('keydown',e=>{
   keys[e.key.toLowerCase()]=true;
@@ -135,6 +230,29 @@ function resize(){
 }
 addEventListener('resize',resize); resize();
 
+// ---------- Animation (items 2-7, procedural) ----------
+const tweens=[]; let shake=0;
+const ease=t=>1-Math.pow(1-t,3);
+function tween(dur,fn,done){ tweens.push({t0:performance.now(),dur,fn,done}); }
+function moveTo(obj,to,dur,done){
+  const from=obj.position.clone();
+  tween(dur,k=>obj.position.lerpVectors(from,to,ease(k)),done);
+}
+const particles=[];
+function burst(pos,color=0xc9a35f,n=26){
+  for(let i=0;i<n;i++){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(.06,.06,.06),
+      new THREE.MeshBasicMaterial({color}));
+    m.position.copy(pos);
+    m.userData.v=new THREE.Vector3((Math.random()-.5)*3,Math.random()*2.6,(Math.random()-.5)*3);
+    scene.add(m); particles.push({m,life:1});
+  }
+}
+function flash(obj,color=0xff4444){
+  const mat=obj.material; mat.color.set(color);
+  setTimeout(()=>mat.color.set(0xffffff),160);
+}
+
 // ---------- Game flow ----------
 function setBars(){
   $('playerHp').style.width=clamp(state.playerHp,0,100)+'%';
@@ -154,12 +272,19 @@ function choices(list){
 }
 function nearDummy(){ return player.position.distanceTo(dummy.position)<2.6; }
 function interact(){
-  if(state.mode!=='explore'||!nearDummy()||state.busy) return;
+  if(state.mode!=='explore'||state.busy) return;
+  if(player.position.distanceTo(afuSprite.position)<2.4) return talkNpc('afu');
+  if(player.position.distanceTo(momSprite.position)<2.4) return talkNpc('mom');
+  const ex=nearestExaminable(); if(ex) return ex.run();
+  if(!nearDummy()) return;
   state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars();
-  player.position.set(0,1.05,.6);
+  for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x*1.45,.95,tb.z),900);
+  moveTo(player,new THREE.Vector3(0,1.05,.6),600);
+  tween(900,k=>{ dummy.position.y=1.25+Math.sin(k*Math.PI)*.85; dummy.rotation.z=Math.sin(k*Math.PI*2)*.18; },
+    ()=>{dummy.rotation.z=0;});
   say('かかしだ。にほんごで たたかおう！','I am the scarecrow. Let us fight in Japanese! Dodge the direction I call.');
   speak('かかしだ。日本語で戦おう！');
-  choices([{label:'はじめる Start',fn:nextAttack},{label:'やめる Leave',fn:endBattle}]);
+  choices([{label:'はじめる Start',fn:()=>nextAttack()},{label:'やめる Leave',fn:endBattle}]);
 }
 function scaffold(d){
   const m=state.mastery[d.id];
@@ -186,13 +311,19 @@ function answerDodge(key){
   const d=state.current;
   if(key===d.key){
     state.mastery[d.id]++;
-    player.position.x=clamp(player.position.x+(d.id==='left'?-1.1:d.id==='right'?1.1:0),-2.4,2.4);
-    player.position.y=d.id==='up'?1.55:d.id==='down'?.65:1.05;
+    const tx=clamp(d.id==='left'?-1.2:d.id==='right'?1.2:0,-2.4,2.4);
+    const ty=d.id==='up'?1.6:d.id==='down'?.62:1.05;
+    tween(180,k=>{ player.position.x=tx*ease(k);
+      player.position.y=1.05+(ty-1.05)*ease(k)+Math.sin(k*Math.PI)*.22;
+      player.scale.y=1-Math.sin(k*Math.PI)*.12; },
+      ()=>{player.scale.y=1;});
     say('よけた！ こんどは へんじだ。','You dodged! Now riposte: reply in Japanese for more damage, translate for less.');
     speak('よけた！');
     setTimeout(riposte,650);
   }else{
-    state.playerHp-=12; setBars();
+    state.playerHp-=12; setBars(); shake=.35; flash(player);
+    tween(200,k=>{ dummy.rotation.z=-Math.sin(k*Math.PI)*.5; },()=>dummy.rotation.z=0);
+    moveTo(player,new THREE.Vector3(player.position.x,1.05,player.position.z+.6),220);
     say(`ぼん！ ${d.kanji}は「${d.gloss}」だ。`,'Bonk! Listen again, slower.');
     speak(d.kana,.55);
     setTimeout(()=>{player.position.y=1.05;nextAttack(d);},1300);
@@ -202,8 +333,8 @@ function riposte(){
   const d=state.current, others=shuffle(DIRECTIONS.filter(x=>x.id!==d.id));
   state.phase='riposte'; state.busy=false;
   const opts=shuffle([
-    {label:d.reply,dmg:'Reply · 25 damage',fn:()=>hit(25,true)},
-    {label:others[0].reply,dmg:'Reply · 25 damage',fn:()=>hit(0,false)},
+    {label:d.reply,dmg:'Reply · then draw, 15-35 damage',fn:()=>startDraw()},
+    {label:others[0].reply,dmg:'Reply · then draw, 15-35 damage',fn:()=>hit(0,false)},
     {label:`"${d.gloss}"`,dmg:'Translate · 15 damage',fn:()=>hit(15,true)},
     {label:`"${others[1].gloss}"`,dmg:'Translate · 15 damage',fn:()=>hit(0,false)},
   ]);
@@ -215,8 +346,12 @@ function hit(dmg,correct){
   const d=state.current;
   if(correct){
     state.dummyHp-=dmg; state.mastery[d.id]++;
-    dummy.rotation.z=.28; setTimeout(()=>dummy.rotation.z=0,260);
-    say(dmg===25?'いい へんじだ！':'あたった！',`${d.kanji} ${d.kana} = ${d.gloss} · ${dmg} damage`);
+    shake=dmg>=25?.5:.3; flash(dummy,0xffe08a);
+    burst(dummy.position.clone().add(new THREE.Vector3(0,.3,0)));
+    tween(320,k=>{ dummy.rotation.z=Math.sin(k*Math.PI)*.34;
+      dummy.position.z=-3.6-Math.sin(k*Math.PI)*.35; },
+      ()=>{dummy.rotation.z=0;dummy.position.z=-3.6;});
+    say(dmg>=25?'いい へんじだ！':'あたった！',`${d.kanji} ${d.kana} = ${d.gloss} · ${dmg} damage`);
     speak(d.reply);
   }else{
     state.playerHp-=8;
@@ -241,6 +376,7 @@ function lose(){
 }
 function endBattle(){
   state.mode='explore'; state.phase=null;
+  for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x,.95,tb.z),700);
   $('dialogue').classList.add('hidden'); $('timerWrap').classList.add('hidden');
   player.position.set(0,1.05,1.2);
 }
@@ -249,9 +385,272 @@ function showNotebook(){
     <div class="word"><b>${d.kanji}</b><span>${d.kana} · ${d.romaji}</span>
     <span>${state.seen.has(d.id)?d.gloss:'??? — meet it in battle'}</span>
     <span>Mastery ${state.mastery[d.id]}</span></div>`).join('')
+    +VOCAB.map(v=>`<div class="word"><b>${v[0]}</b><span>${v[1]}</span><span>${state.vocab.has(v[0])?v[2]:'??? — find it in the tavern'}</span></div>`).join('')
     +`<div class="word"><b>何と言いますか</b><span>nan to iimasu ka</span>
       <span>How do you say it? — これは日本語で何と言いますか？</span></div>`;
   $('notebook').classList.remove('hidden');
+}
+
+
+// ---------- Kanji drawing strike (v0.2, item 7) ----------
+const drawCanvas=$('drawCanvas'), dctx=drawCanvas.getContext('2d');
+let drawn=[], drawing=false, drawStart=0;
+function ghostLevel(d){ const m=state.mastery[d.id]; return m>=5?0:m>=3?1:2; }
+function renderGhost(progress=1){
+  const d=state.current, lvl=ghostLevel(d), W=drawCanvas.width;
+  dctx.clearRect(0,0,W,W);
+  dctx.strokeStyle='#00000018'; dctx.lineWidth=1;
+  dctx.beginPath(); dctx.moveTo(W/2,0); dctx.lineTo(W/2,W); dctx.moveTo(0,W/2); dctx.lineTo(W,W/2); dctx.stroke();
+  if(lvl>0){
+    dctx.strokeStyle='rgba(90,58,30,.35)'; dctx.lineWidth=13; dctx.lineCap='round'; dctx.lineJoin='round';
+    STROKES[d.id].forEach((stroke,i)=>{
+      if(i/STROKES[d.id].length>progress) return;
+      dctx.beginPath();
+      stroke.forEach(([x,y],j)=> j?dctx.lineTo(x*W,y*W):dctx.moveTo(x*W,y*W));
+      dctx.stroke();
+      if(lvl===2){ dctx.fillStyle='#a33'; dctx.font='bold 20px sans-serif';
+        dctx.fillText(String(i+1),stroke[0][0]*W+10+(i%2)*22,stroke[0][1]*W-8-Math.floor(i/2)*4); }
+    });
+  }
+  dctx.strokeStyle='#241812'; dctx.lineWidth=11; dctx.lineCap='round'; dctx.lineJoin='round';
+  for(const stroke of drawn){
+    dctx.beginPath();
+    stroke.forEach(([x,y],j)=> j?dctx.lineTo(x*W,y*W):dctx.moveTo(x*W,y*W));
+    dctx.stroke();
+  }
+}
+function startDraw(){
+  if(state.phase!=='riposte'||state.busy) return;
+  state.busy=true; state.phase='draw'; drawn=[]; drawStart=performance.now();
+  const d=state.current;
+  say(`書け！ ${d.kanji}`,'Draw it. Stroke order matters. Faster draw, harder strike.');
+  speak('書け！');
+  choices([]);
+  $('drawPanel').classList.remove('hidden');
+  $('drawHint').textContent=ghostLevel(d)===2?'Trace the ghost, follow the numbers':
+    ghostLevel(d)===1?'Ghost only':'From memory';
+  const t0=performance.now();
+  (function demo(){
+    const k=(performance.now()-t0)/1100;
+    if(state.phase!=='draw') return;
+    renderGhost(Math.min(k,1));
+    if(k<1) requestAnimationFrame(demo);
+  })();
+}
+function canvasPoint(e){
+  const r=drawCanvas.getBoundingClientRect();
+  return [clamp((e.clientX-r.left)/r.width,0,1),clamp((e.clientY-r.top)/r.height,0,1)];
+}
+drawCanvas.addEventListener('pointerdown',e=>{drawing=true;drawn.push([canvasPoint(e)]);
+  drawCanvas.setPointerCapture(e.pointerId);});
+drawCanvas.addEventListener('pointermove',e=>{ if(!drawing) return;
+  drawn[drawn.length-1].push(canvasPoint(e)); renderGhost(1); });
+drawCanvas.addEventListener('pointerup',()=>{drawing=false;renderGhost(1);});
+function scoreDraw(){
+  const d=state.current, ref=STROKES[d.id];
+  if(drawn.length!==ref.length) return {grade:'C',dmg:15,why:`${drawn.length}/${ref.length} strokes`};
+  let err=0;
+  ref.forEach((stroke,i)=>{
+    const a=stroke[0], b=stroke[stroke.length-1];
+    const da=drawn[i][0], db=drawn[i][drawn[i].length-1];
+    err+=Math.hypot(a[0]-da[0],a[1]-da[1])+Math.hypot(b[0]-db[0],b[1]-db[1]);
+  });
+  err/=ref.length;
+  const secs=(performance.now()-drawStart)/1000;
+  const timeBonus=clamp(1-(secs-4)/14,0,1)*5;
+  if(err<.16) return {grade:'S',dmg:Math.round(30+timeBonus),why:'clean form'};
+  if(err<.3)  return {grade:'A',dmg:Math.round(25+timeBonus),why:'good form'};
+  if(err<.48) return {grade:'B',dmg:20,why:'rough form'};
+  return {grade:'C',dmg:15,why:'sloppy, still hits'};
+}
+$('drawDone').addEventListener('click',()=>{
+  if(state.phase!=='draw') return;
+  const r=scoreDraw();
+  $('drawPanel').classList.add('hidden');
+  state.phase='riposte'; state.busy=false;
+  say(`${r.grade}！`,'');
+  hit(r.dmg,true);
+  $('subline').textContent=`${state.current.kanji} ${state.current.kana} = ${state.current.gloss} · grade ${r.grade} (${r.why}) · ${r.dmg} damage`;
+});
+
+
+// ---------- v0.3.0 Af-chan + mom ----------
+const AFU=[
+ ['あ、来た！','Oh, you came!','あいたかった','I missed you','お会いできて光栄です'],
+ ['今日はどうだった？','How was today?','ありがとう、うれしい','Thanks, I am happy','ありがとうございます、嬉しいです'],
+ ['ねえ、見て','Hey, look','かわいいね','You are cute','可愛いですね'],
+ ['新しい服、どう？','New clothes, how are they?','きれいだね','You are beautiful','綺麗ですね'],
+ ['ずっとここにいたいな','I want to stay here forever','いっしょに いよう','Let us stay together','一緒にいましょう'],
+ ['手、寒い…','My hand is cold...','てを つないで いい？','Can I hold your hand?','手をつないでもよろしいですか？'],
+ ['大丈夫？顔色悪いよ','Are you okay? You look pale','だいじょうぶ、ありがとう','I am okay, thanks','大丈夫です、ありがとうございます'],
+ ['明日も来る？','Coming tomorrow too?','また あしたね','See you tomorrow','また明日お会いしましょう'],
+ ['無理してない？','You are not pushing yourself?','むりしないでね','Do not push yourself (to her)','ご無理なさらないでください'],
+ ['好き？','Do you like me?','すきだよ','I like you','好きです'],
+ ['キャンプ行きたいな','I want to go camping','いっしょに 行こう','Let us go together','一緒に行きましょう'],
+ ['今日楽しかった','Today was fun','ぼくも楽しかった','Me too, it was fun','私も楽しかったです'],
+];
+const MOM=[
+ ['いらっしゃい、どうぞ入って','Welcome, please come in','お邪魔します','I intrude (entering)','お邪魔するよ'],
+ ['ご飯できたわよ','Dinner is ready','いただきます','Before eating','いただくよ'],
+ ['味はどう？','How is the taste?','とてもおいしいです','It is very delicious','すごくうまい'],
+ ['これは煮物よ','This is nimono','作り方を教えていただけますか？','Could you teach me the recipe?','作り方教えて'],
+ ['おかわりは？','Seconds?','もう少し頂いてもいいですか？','May I have a little more?','もっとちょうだい'],
+ ['もう食べられない？','Cannot eat more?','もうお腹いっぱいです。ごちそうさまでした','I am full, thank you for the meal','もう無理、ごちそうさま'],
+ ['片付けは私がするわ','I will clean up','洗い物をさせてください','Please let me do the dishes','洗い物するよ'],
+ ['何か手伝う？','Need help with something?','何かお手伝いできることはありますか？','Is there anything I can help with?','何か手伝おうか？'],
+ ['重いでしょう','That must be heavy','お持ちします','I will carry that (humble)','持つよ'],
+ ['立ってないで座って','Do not stand, sit','どうぞお座りください','Please, have a seat (to her)','座って'],
+ ['最近どう？','How have you been?','いかがお過ごしですか？','How have you been? (respectful)','最近どう？'],
+ ['趣味は絵なの','My hobby is painting','素晴らしいですね','That is wonderful','すごいね'],
+ ['これ、私が作ったの','I made this','どなたが作られたんですか？','Who made this? (respectful)','誰が作ったの？'],
+ ['日本語、勉強してるの？','Studying Japanese?','日本語を勉強しています。まだ上手じゃありませんが、頑張ります','I am studying. Not good yet, but I will do my best','日本語勉強してる。まだ下手だけど頑張る'],
+ ['それは何て言うの？','How do you say that?','これは日本語で何と言いますか？','How do you say this in Japanese?','これは日本語で何て言うの？'],
+ ['もう帰るの？','Leaving already?','お邪魔しました、ありがとうございました','Thank you for having me (leaving)','じゃあね、ありがとう'],
+];
+const npcs={
+ afu:{name:'Af-chan',data:AFU,meter:'affection',pitch:1.35,rate:.95,
+   good:'えへへ、うれしい！',bonk:'かたいよ〜！もっと普通に話して？',wrong:'え？どういうこと？'},
+ mom:{name:'お母さん',data:MOM,meter:'approval',pitch:.85,rate:.8,
+   good:'まあ、丁寧ね。嬉しいわ。',bonk:'あら…もう少し丁寧にね。',wrong:'あら、どういう意味かしら？'},
+};
+state.affection=0; state.approval=0; state.npc=null; state.npcIdx={afu:0,mom:0};
+function speakAs(text,npc){
+  try{ const u=new SpeechSynthesisUtterance(text); u.lang='ja-JP';
+    u.pitch=npc.pitch; u.rate=npc.rate;
+    const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('ja'));
+    if(v)u.voice=v; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }catch(e){}
+}
+function setMeters(){
+  $('affection').style.width=state.affection+'%';
+  $('approval').style.width=state.approval+'%';
+}
+function talkNpc(kind){
+  const npc=npcs[kind]; state.npc=kind; state.mode='talk'; state.phase='talk';
+  const i=state.npcIdx[kind]%npc.data.length;
+  const [line,sub,correct,gloss,register]=npc.data[i];
+  const others=shuffle(npc.data.filter((_,j)=>j!==i)).slice(0,2).map(x=>x[2]);
+  $('speaker').textContent=npc.name;
+  say(line,`${sub} · Reply: "${gloss}" · phrases unvalidated`);
+  speakAs(line,npc);
+  const sprite=kind==='afu'?afuSprite:momSprite;
+  tween(500,k=>{sprite.position.y=1.05+Math.abs(Math.sin(k*Math.PI*3))*.09;},
+    ()=>sprite.position.y=1.05);
+  choices(shuffle([
+    {label:correct,fn:()=>answerNpc('good')},
+    {label:register,fn:()=>answerNpc('bonk')},
+    {label:others[0],fn:()=>answerNpc('wrong')},
+    {label:others[1],fn:()=>answerNpc('wrong')},
+  ]));
+}
+function answerNpc(kind){
+  if(state.phase!=='talk') return;
+  state.phase=null;
+  const npc=npcs[state.npc];
+  const sprite=state.npc==='afu'?afuSprite:momSprite;
+  if(kind==='good'){
+    state[npc.meter]=clamp(state[npc.meter]+4,0,100);
+    burst(sprite.position.clone().add(new THREE.Vector3(0,.7,0)),
+      state.npc==='afu'?0xff8fb3:0xc5e08a,16);
+    tween(600,k=>{sprite.rotation.z=Math.sin(k*Math.PI)*.12;},()=>sprite.rotation.z=0);
+  }else if(kind==='bonk'){
+    state[npc.meter]=clamp(state[npc.meter]-2,0,100);
+    tween(600,k=>{sprite.rotation.z=Math.sin(k*Math.PI*4)*.09;},()=>sprite.rotation.z=0);
+  }
+  setMeters();
+  const [line,sub,correct,gloss]=npc.data[state.npcIdx[state.npc]%npc.data.length];
+  say(npc[kind],kind==='good'?`+4 ${npc.meter} · "${correct}" = ${gloss}`:
+    kind==='bonk'?`Register bonk −2. Say: 「${correct}」`:`No gain. Say: 「${correct}」= ${gloss}`);
+  speakAs(npc[kind],npc);
+  state.npcIdx[state.npc]++;
+  choices([{label:'つづける Continue',fn:()=>talkNpc(state.npc)},
+           {label:'酒場へ Back',fn:()=>{state.mode='explore';state.npc=null;
+             $('speaker').textContent='案山子 (かかし)';
+             $('dialogue').classList.add('hidden');}}]);
+}
+
+
+// ---------- v0.4.0 room build-outs ----------
+const VOCAB=[
+ ['酒','さけ','sake / alcohol'],['水','みず','water'],['猫','ねこ','cat'],
+ ['店','みせ','shop'],['魚','さかな','fish'],['肉','にく','meat'],
+ ['飯','めし','meal / rice'],['金','かね','money'],
+];
+state.vocab=new Set(); state.questDone=false;
+const examinables=[
+ {id:'board',pos:new THREE.Vector3(-6.4,1.2,-3),label:'掲示板を読む Read notice board',
+  run(){ state.mode='talk'; state.phase='board'; $('speaker').textContent='掲示板';
+    say('「猫を探しています。魚をください。」','Notice: "Looking for a cat. Please bring fish." Read it right to unlock the quest.');
+    choices(shuffle([
+      {label:'Cat lost, bring fish',fn:()=>{state.questDone=true;state.vocab.add('猫');state.vocab.add('魚');
+        say('クエスト開始！','Quest unlocked: find the tavern cat, it wants fish. 猫・魚 added to notebook.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'Shop closed, bring money',fn:()=>{say('ちがう…','Wrong reading. 猫 = cat, 魚 = fish.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'Sake for sale, cheap',fn:()=>{say('ちがう…','Wrong reading. 探しています = looking for.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+    ])); }},
+ {id:'innkeeper',pos:new THREE.Vector3(4.2,1.05,-4.4),label:'店主と話す Talk to innkeeper',
+  run(){ state.mode='talk'; state.phase='inn'; $('speaker').textContent='店主';
+    say('いらっしゃい。何にしますか？','Welcome. What will you have? The menu is underspecified on purpose: ask a clarification question.');
+    choices(shuffle([
+      {label:'魚はありますか？ (Do you have fish?)',fn:()=>{state.vocab.add('魚');
+        say('ありますよ。どうぞ。','We do. Here you are. Fish obtained for the cat.');
+        state.hasFish=true; choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'水をください (Water please)',fn:()=>{state.vocab.add('水');
+        say('はい、水です。','Here is water. 水 added to notebook.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'酒をください (Sake please)',fn:()=>{state.vocab.add('酒');
+        say('はい、酒です。飲み過ぎ注意。','Sake. Careful not to overdo it. 酒 added.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'何がおすすめですか？ (What do you recommend?)',fn:()=>{state.vocab.add('店');
+        say('今日は魚がおすすめです。','Fish today. 店 added to notebook.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+    ])); }},
+ {id:'cat',pos:new THREE.Vector3(-5.6,.55,3.6),label:'猫と話す Talk to cat',
+  run(){ state.mode='talk'; state.phase='cat'; $('speaker').textContent='猫';
+    say('にゃあ…','The cat stares. It only responds to correct Japanese.');
+    choices(shuffle([
+      {label:'魚、どうぞ (Fish, here you go)',fn:()=>{
+        if(state.hasFish){ state.vocab.add('猫');
+          say('にゃーん！ごろごろ…','Purring. Quest complete. The cat approves of your Japanese.');
+          burst(catSprite.position.clone().add(new THREE.Vector3(0,.6,0)),0xffd98a,18);
+        }else say('にゃ？','No fish. The cat is unimpressed. Check the notice board and innkeeper.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'こんにちは (Hello)',fn:()=>{say('…','Ignored. It wants something specific.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      {label:'水、どうぞ (Water, here)',fn:()=>{say('ふん。','Sniff. Not water. 魚 = fish.');
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+    ])); }},
+ {id:'barrels',pos:new THREE.Vector3(5.6,.8,-3.5),label:'樽を調べる Examine barrels',
+  run(){ state.mode='talk'; state.phase='barrel'; $('speaker').textContent='樽';
+    const v=VOCAB[Math.floor(Math.random()*VOCAB.length)];
+    say(`「${v[0]}」と書いてある。`,`Written on the barrel: ${v[0]} (${v[1]}). What does it mean?`);
+    const others=shuffle(VOCAB.filter(x=>x[0]!==v[0])).slice(0,3);
+    choices(shuffle([{label:v[2],fn:()=>{state.vocab.add(v[0]);
+        say('正解！',`${v[0]} ${v[1]} = ${v[2]}. Added to notebook (${state.vocab.size}/8).`);
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}},
+      ...others.map(o=>({label:o[2],fn:()=>{say('ちがう。',`No. ${v[0]} ${v[1]} = ${v[2]}.`);
+        choices([{label:'酒場へ Back',fn:closeTalk}]);}}))]));
+  }},
+ {id:'cellar',pos:new THREE.Vector3(-6.6,1.1,1.5),label:'地下室の扉 Cellar door',
+  run(){ state.mode='talk'; state.phase='cellar'; $('speaker').textContent='地下室';
+    const need=6;
+    if(state.vocab.size>=need){
+      say('扉が開いた…','The inscription accepts your notebook. The cellar (dungeon floor 1) is a later expansion. Door creaks, light spills.');
+      shake=.25;
+    }else{
+      say(`「言葉を${need}つ集めよ」`,`Inscription: "Gather ${need} words." You have ${state.vocab.size}/8. Examine barrels, read the board, order at the bar.`);
+    }
+    choices([{label:'酒場へ Back',fn:closeTalk}]); }},
+];
+function closeTalk(){ state.mode='explore'; state.phase=null; state.npc=null;
+  $('speaker').textContent='案山子 (かかし)'; $('dialogue').classList.add('hidden'); }
+function nearestExaminable(){
+  let best=null,bd=2.4;
+  for(const e of examinables){ const d=player.position.distanceTo(e.pos);
+    if(d<bd){bd=d;best=e;} }
+  return best;
 }
 
 // ---------- Loop ----------
@@ -260,9 +659,27 @@ function tick(){
   requestAnimationFrame(tick);
   const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime;
   flame.scale.y=1+Math.sin(t*11)*.18; fire.intensity=55+Math.sin(t*9)*10;
+  lantern.position.x=Math.sin(t*.9)*.35; lantern.rotation.z=Math.sin(t*.9)*.2;
+  dust.rotation.y=t*.015; dust.position.y=2+Math.sin(t*.4)*.15;
+  player.scale.y*=1; // breathing applied below in explore/battle base
+  for(let i=tweens.length-1;i>=0;i--){ const tw=tweens[i];
+    const k=clamp((performance.now()-tw.t0)/tw.dur,0,1); tw.fn(k);
+    if(k>=1){ tweens.splice(i,1); tw.done&&tw.done(); } }
+  for(let i=particles.length-1;i>=0;i--){ const pt=particles[i];
+    pt.life-=dt*1.4; pt.m.position.addScaledVector(pt.m.userData.v,dt);
+    pt.m.userData.v.y-=6*dt; pt.m.rotation.x+=dt*7;
+    if(pt.life<=0){ scene.remove(pt.m); particles.splice(i,1); } }
+  if(shake>0) shake=Math.max(0,shake-dt*1.6);
   dummy.position.y=1.25+Math.sin(t*1.6)*.05;
   dummy.lookAt(camera.position.x,dummy.position.y,camera.position.z);
   player.lookAt(camera.position.x,player.position.y,camera.position.z);
+  afuSprite.lookAt(camera.position.x,afuSprite.position.y,camera.position.z);
+  momSprite.lookAt(camera.position.x,momSprite.position.y,camera.position.z);
+  innkeeperSprite.lookAt(camera.position.x,innkeeperSprite.position.y,camera.position.z);
+  catSprite.lookAt(camera.position.x,catSprite.position.y,camera.position.z);
+  catSprite.rotation.z=Math.sin(t*2.2)*.05;
+  facePlayer(afuSprite,'af-chan'); facePlayer(momSprite,'mom');
+  facePlayer(innkeeperSprite,'innkeeper'); facePlayer(catSprite,'cat');
 
   if(state.mode==='explore'){
     let dx=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+stickVec.x;
@@ -271,7 +688,11 @@ function tick(){
     player.position.x=clamp(player.position.x+dx*dt*4.2,-6.2,6.2);
     player.position.z=clamp(player.position.z+dz*dt*4.2,-4.6,5.2);
     player.position.y=1.05+(len>.1?Math.abs(Math.sin(t*9))*.07:0);
-    $('prompt').classList.toggle('hidden',!nearDummy());
+    const nearWho=player.position.distanceTo(afuSprite.position)<2.4?'Af-chan と話す':
+      player.position.distanceTo(momSprite.position)<2.4?'お母さんと話す':
+      nearestExaminable()?nearestExaminable().label:nearDummy()?'案山子と話す Talk to the dummy':null;
+    $('prompt').textContent=nearWho?`E / Tap — ${nearWho}`:'';
+    $('prompt').classList.toggle('hidden',!nearWho);
     camera.position.lerp(new THREE.Vector3(player.position.x*.55,5.6,player.position.z+8.2),.06);
     camera.lookAt(player.position.x*.7,1.1,player.position.z-2.4);
   }else{
@@ -285,6 +706,28 @@ function tick(){
       if(left<=0) answerDodge('timeout');
     }
   }
+  if(shake>0){ camera.position.x+=(Math.random()-.5)*shake*.35;
+    camera.position.y+=(Math.random()-.5)*shake*.35; }
   renderer.render(scene,camera);
 }
-setBars(); tick();
+// In-game recorder: canvas capture to WebM, downloads locally.
+let recorder=null, recChunks=[];
+$('recordBtn').addEventListener('click',()=>{
+  if(recorder){ recorder.stop(); return; }
+  try{
+    const stream=canvas.captureStream(30);
+    recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
+    recChunks=[];
+    recorder.ondataavailable=e=>e.data.size&&recChunks.push(e.data);
+    recorder.onstop=()=>{
+      const blob=new Blob(recChunks,{type:'video/webm'});
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download='tavern-dummy-clip.webm'; a.click();
+      recorder=null; $('recordBtn').textContent='● Record';
+    };
+    recorder.start();
+    $('recordBtn').textContent='■ Stop';
+  }catch(e){ $('recordBtn').textContent='Record unsupported'; }
+});
+setBars(); setMeters(); tick();
