@@ -1,23 +1,19 @@
 import * as THREE from 'three';
 import * as LP from './lowpoly.js';
+import { DIRECTIONS as CORE_DIRECTIONS, STROKES, VOCAB as CORE_VOCAB,
+  createMastery, recordSuccess, scaffoldText, ghostLevel as coreGhostLevel,
+  dodgeWindowMs, buildChoices, applyMeter, loadContentPack, npcsFromPack, DEFAULT_PACK }
+  from '../core/index.js';
+let DIRECTIONS=CORE_DIRECTIONS;
+let VOCAB=CORE_VOCAB;
+let npcs=npcsFromPack(DEFAULT_PACK);
+loadContentPack().then(pack=>{ DIRECTIONS=pack.directions; VOCAB=pack.vocab; npcs=npcsFromPack(pack); });
 
 // v0.5.0 generated art assets. v0.4.0 room build-outs. v0.3.2 recorder. v0.3.0 Af-chan + mom. v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
 // Dodge QTE = comprehension. Riposte = production (reply > translate).
-const DIRECTIONS = [
-  { id:'left',  kanji:'左', kana:'ひだり', romaji:'hidari', gloss:'left',       reply:'左ですね！', key:'ArrowLeft' },
-  { id:'right', kanji:'右', kana:'みぎ',   romaji:'migi',   gloss:'right',      reply:'右ですね！', key:'ArrowRight' },
-  { id:'up',    kanji:'上', kana:'うえ',   romaji:'ue',     gloss:'up / above', reply:'上ですね！', key:'ArrowUp' },
-  { id:'down',  kanji:'下', kana:'した',   romaji:'shita',  gloss:'down / below',reply:'下ですね！', key:'ArrowDown' },
-];
-const STROKES={
- left:[[[.62,.12],[.38,.42]],[[.2,.4],[.82,.4]],[[.5,.4],[.5,.9]],[[.5,.62],[.28,.85]],[[.5,.62],[.74,.88]]],
- right:[[[.2,.28],[.8,.28]],[[.5,.28],[.5,.55]],[[.3,.55],[.7,.55],[.7,.85],[.3,.85],[.3,.55]]],
- up:[[[.5,.12],[.5,.88]],[[.22,.34],[.78,.34]],[[.18,.82],[.82,.82]]],
- down:[[[.18,.2],[.82,.2]],[[.5,.2],[.5,.86]],[[.34,.66],[.5,.86],[.66,.66]]],
-};
 const state = {
   mode:'explore', playerHp:100, dummyHp:100,
-  mastery:Object.fromEntries(DIRECTIONS.map(d=>[d.id,0])),
+  mastery:createMastery(DIRECTIONS.map(d=>d.id)),
   seen:new Set(), current:null, deadline:0, windowMs:0, phase:null, busy:false,
 };
 const $ = id => document.getElementById(id);
@@ -36,7 +32,7 @@ function speak(text, rate=.85){
 
 // ---------- Three.js HD-2D room ----------
 const canvas=$('game');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;
 const scene=new THREE.Scene();
@@ -85,7 +81,7 @@ function sprite(draw,w=256,h=320,scale=1.7){
 }
 const texLoader=new THREE.TextureLoader();
 function texSprite(path,scale=1.7,aspect=.62){
-  const tex=texLoader.load(path); tex.colorSpace=THREE.SRGBColorSpace; tex.magFilter=THREE.NearestFilter;
+  const tex=texLoader.load(path); tex.colorSpace=THREE.SRGBColorSpace; tex.magFilter=THREE.NearestFilter; tex.minFilter=THREE.NearestFilter; tex.generateMipmaps=false;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(scale*aspect,scale),
     new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,alphaTest:.08}));
   m.userData.baseAspect=aspect;
@@ -98,9 +94,11 @@ const DIR_ASPECT={
   'af-chan':[.289,.289,.258,.286,.289,.292,.292,.292],
   'mom':[.393,.557,.521,.388,.471,.385,.549,.362],
   'innkeeper':[.427,.5,.5,.474,.466,.492,.315,.411],
+  'dummy':[.588,.608,.608,.603,.578,.588,.608,.583],
+  'player':[.332,.417,.387,.337,.392,.337,.412,.342],
   'cat':[.565,.667,.668,.681,.684,.688,.69,.643]};
 function dirTextures(name){ return DIRS.map(d=>{ const t=texLoader.load(`assets/characters/${name}/${d}.png`);
-  t.colorSpace=THREE.SRGBColorSpace; t.magFilter=THREE.NearestFilter; return t; }); }
+  t.colorSpace=THREE.SRGBColorSpace; t.magFilter=THREE.NearestFilter; t.minFilter=THREE.NearestFilter; t.generateMipmaps=false; return t; }); }
 const npcDirs={};
 function facePlayer(mesh,name){
   if(!npcDirs[name]) npcDirs[name]=dirTextures(name);
@@ -150,27 +148,12 @@ const plateTex=texLoader.load('assets/scene/tavern-plate.jpg'); plateTex.colorSp
 const plate=new THREE.Mesh(new THREE.PlaneGeometry(15,8.4),
   new THREE.MeshBasicMaterial({map:plateTex}));
 plate.position.set(0,3.4,-6.05); scene.add(plate);
-const player=sprite((g,w,h)=>{
-  g.fillStyle='#2e4a6b'; g.beginPath(); g.moveTo(w*.5,h*.34); g.lineTo(w*.78,h*.96); g.lineTo(w*.22,h*.96); g.fill();
-  g.fillStyle='#e8b98a'; g.beginPath(); g.arc(w*.5,h*.24,w*.17,0,7); g.fill();
-  g.fillStyle='#241812'; g.beginPath(); g.arc(w*.5,h*.18,w*.18,Math.PI,0); g.fill();
-  g.strokeStyle='#c9a35f'; g.lineWidth=13; g.beginPath(); g.moveTo(w*.72,h*.55); g.lineTo(w*.98,h*.28); g.stroke();
-});
-player.position.set(0,1.05,3.4);
-const dummy=sprite((g,w,h)=>{
-  g.strokeStyle='#6b4423'; g.lineWidth=17;
-  g.beginPath(); g.moveTo(w*.5,h*.12); g.lineTo(w*.5,h*.97); g.stroke();
-  g.beginPath(); g.moveTo(w*.08,h*.4); g.lineTo(w*.92,h*.4); g.stroke();
-  g.fillStyle='#c9a35f'; g.beginPath(); g.ellipse(w*.5,h*.48,w*.27,h*.24,0,0,7); g.fill();
-  g.fillStyle='#e3c98f'; g.beginPath(); g.arc(w*.5,h*.15,w*.19,0,7); g.fill();
-  g.fillStyle='#3a2617'; g.beginPath(); g.ellipse(w*.5,h*.05,w*.34,h*.07,0,0,7); g.fill();
-  g.fillStyle='#241812'; g.beginPath(); g.arc(w*.43,h*.14,7,0,7); g.arc(w*.57,h*.14,7,0,7); g.fill();
-  g.strokeStyle='#241812'; g.lineWidth=5; g.beginPath(); g.arc(w*.5,h*.19,w*.08,.2,Math.PI-.2); g.stroke();
-  g.fillStyle='#a33'; g.fillRect(w*.36,h*.4,w*.28,16);
-},256,340,1.9);
+const player=texSprite('assets/characters/player/south.png',2.1,.33);
+player.position.set(0,1.05,3.4); player.userData.baseAspect=.33;
+const dummy=texSprite('assets/characters/dummy/south.png',2.2,.59);
 dummy.position.set(0,1.25,-3.6);
 const afuSprite=texSprite('assets/characters/af-chan/south.png',2.35,.289);
-afuSprite.position.set(-4.4,1.18,-.4);
+afuSprite.position.set(-4.4,1.18,.35);
 const momSprite=texSprite('assets/characters/mom/south.png',1.9,.393);
 momSprite.position.set(5.6,1.05,-4.2);
 const innkeeperSprite=texSprite('assets/characters/innkeeper/south.png',2.0,.427);
@@ -194,6 +177,7 @@ const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xffe0b3,siz
 dust.position.y=2; scene.add(dust);
 const keys={}; const stickVec={x:0,y:0};
 addEventListener('keydown',e=>{
+  if(e.key==='Escape'){ exitToExplore(); return; }
   keys[e.key.toLowerCase()]=true;
   if(e.key.toLowerCase()==='e') interact();
   if(state.phase==='dodge' && e.key.startsWith('Arrow')){ e.preventDefault(); answerDodge(e.key); }
@@ -270,7 +254,13 @@ function choices(list){
     b.addEventListener('click',c.fn); boxEl.appendChild(b);
   }
 }
-function nearDummy(){ return player.position.distanceTo(dummy.position)<2.6; }
+const BATTLE_X=-.85; // player stands left of dummy so sprites do not overlap in arena camera
+function nearDummy(){ return player.position.distanceTo(dummy.position)<3.0; }
+function exitToExplore(){
+  if(!$('notebook').classList.contains('hidden')){ $('notebook').classList.add('hidden'); return; }
+  if(state.mode==='battle') endBattle();
+  else if(state.mode==='talk') closeTalk();
+}
 function interact(){
   if(state.mode!=='explore'||state.busy) return;
   if(player.position.distanceTo(afuSprite.position)<2.4) return talkNpc('afu');
@@ -279,26 +269,22 @@ function interact(){
   if(!nearDummy()) return;
   state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars();
   for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x*1.45,.95,tb.z),900);
-  moveTo(player,new THREE.Vector3(0,1.05,.6),600);
+  moveTo(player,new THREE.Vector3(BATTLE_X,1.05,.6),600);
   tween(900,k=>{ dummy.position.y=1.25+Math.sin(k*Math.PI)*.85; dummy.rotation.z=Math.sin(k*Math.PI*2)*.18; },
     ()=>{dummy.rotation.z=0;});
   say('かかしだ。にほんごで たたかおう！','I am the scarecrow. Let us fight in Japanese! Dodge the direction I call.');
   speak('かかしだ。日本語で戦おう！');
   choices([{label:'はじめる Start',fn:()=>nextAttack()},{label:'やめる Leave',fn:endBattle}]);
 }
-function scaffold(d){
-  const m=state.mastery[d.id];
-  if(m>=4) return `${d.kanji}！`;
-  if(m>=2) return `${d.kanji}（${d.kana}）！`;
-  return `${d.kanji}（${d.kana} · ${d.romaji}）！`;
-}
+function scaffold(d){ return scaffoldText(d,state.mastery); }
 function nextAttack(repeat=null){
+  if(state.mode!=='battle') return;
   if(state.dummyHp<=0) return win();
   if(state.playerHp<=0) return lose();
   const d=repeat||DIRECTIONS[Math.floor(Math.random()*DIRECTIONS.length)];
   state.current=d; state.seen.add(d.id); state.phase='dodge'; state.busy=false;
   const m=state.mastery[d.id];
-  state.windowMs=repeat?5200:clamp(4200-m*450,1800,4200);
+  state.windowMs=dodgeWindowMs(state.mastery,d.id,!!repeat);
   state.deadline=performance.now()+state.windowMs;
   $('timerWrap').classList.remove('hidden');
   say(scaffold(d), repeat?`Slower: ${d.kana} = ${d.gloss}. Dodge ${d.gloss}!`:'Dodge! Arrows / swipe');
@@ -310,10 +296,11 @@ function answerDodge(key){
   state.busy=true; state.phase=null; $('timerWrap').classList.add('hidden');
   const d=state.current;
   if(key===d.key){
-    state.mastery[d.id]++;
-    const tx=clamp(d.id==='left'?-1.2:d.id==='right'?1.2:0,-2.4,2.4);
+    recordSuccess(state.mastery,d.id);
+    const tx=BATTLE_X+(d.id==='left'?-1.2:d.id==='right'?1.2:0);
     const ty=d.id==='up'?1.6:d.id==='down'?.62:1.05;
-    tween(180,k=>{ player.position.x=tx*ease(k);
+    const sx=player.position.x;
+    tween(180,k=>{ player.position.x=sx+(tx-sx)*ease(k);
       player.position.y=1.05+(ty-1.05)*ease(k)+Math.sin(k*Math.PI)*.22;
       player.scale.y=1-Math.sin(k*Math.PI)*.12; },
       ()=>{player.scale.y=1;});
@@ -326,10 +313,11 @@ function answerDodge(key){
     moveTo(player,new THREE.Vector3(player.position.x,1.05,player.position.z+.6),220);
     say(`ぼん！ ${d.kanji}は「${d.gloss}」だ。`,'Bonk! Listen again, slower.');
     speak(d.kana,.55);
-    setTimeout(()=>{player.position.y=1.05;nextAttack(d);},1300);
+    setTimeout(()=>{if(state.mode!=='battle')return;player.position.y=1.05;nextAttack(d);},1300);
   }
 }
 function riposte(){
+  if(state.mode!=='battle') return;
   const d=state.current, others=shuffle(DIRECTIONS.filter(x=>x.id!==d.id));
   state.phase='riposte'; state.busy=false;
   const opts=shuffle([
@@ -345,7 +333,7 @@ function hit(dmg,correct){
   state.busy=true; state.phase=null;
   const d=state.current;
   if(correct){
-    state.dummyHp-=dmg; state.mastery[d.id]++;
+    state.dummyHp-=dmg; recordSuccess(state.mastery,d.id);
     shake=dmg>=25?.5:.3; flash(dummy,0xffe08a);
     burst(dummy.position.clone().add(new THREE.Vector3(0,.3,0)));
     tween(320,k=>{ dummy.rotation.z=Math.sin(k*Math.PI)*.34;
@@ -359,7 +347,7 @@ function hit(dmg,correct){
     speak(d.kana,.6);
   }
   setBars(); choices([]);
-  setTimeout(()=>{player.position.set(0,1.05,.6);nextAttack();},1250);
+  setTimeout(()=>{if(state.mode!=='battle')return;player.position.set(BATTLE_X,1.05,.6);nextAttack();},1250);
 }
 function win(){
   state.phase=null; choices([]);
@@ -375,9 +363,11 @@ function lose(){
            {label:'酒場へ Back to tavern',fn:endBattle}]);
 }
 function endBattle(){
-  state.mode='explore'; state.phase=null;
+  state.mode='explore'; state.phase=null; state.busy=false; state.npc=null;
   for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x,.95,tb.z),700);
   $('dialogue').classList.add('hidden'); $('timerWrap').classList.add('hidden');
+  $('drawPanel').classList.add('hidden');
+  $('speaker').textContent='案山子 (かかし)';
   player.position.set(0,1.05,1.2);
 }
 function showNotebook(){
@@ -395,7 +385,7 @@ function showNotebook(){
 // ---------- Kanji drawing strike (v0.2, item 7) ----------
 const drawCanvas=$('drawCanvas'), dctx=drawCanvas.getContext('2d');
 let drawn=[], drawing=false, drawStart=0;
-function ghostLevel(d){ const m=state.mastery[d.id]; return m>=5?0:m>=3?1:2; }
+function ghostLevel(d){ return coreGhostLevel(state.mastery,d.id); }
 function renderGhost(progress=1){
   const d=state.current, lvl=ghostLevel(d), W=drawCanvas.width;
   dctx.clearRect(0,0,W,W);
@@ -475,44 +465,6 @@ $('drawDone').addEventListener('click',()=>{
 
 
 // ---------- v0.3.0 Af-chan + mom ----------
-const AFU=[
- ['あ、来た！','Oh, you came!','あいたかった','I missed you','お会いできて光栄です'],
- ['今日はどうだった？','How was today?','ありがとう、うれしい','Thanks, I am happy','ありがとうございます、嬉しいです'],
- ['ねえ、見て','Hey, look','かわいいね','You are cute','可愛いですね'],
- ['新しい服、どう？','New clothes, how are they?','きれいだね','You are beautiful','綺麗ですね'],
- ['ずっとここにいたいな','I want to stay here forever','いっしょに いよう','Let us stay together','一緒にいましょう'],
- ['手、寒い…','My hand is cold...','てを つないで いい？','Can I hold your hand?','手をつないでもよろしいですか？'],
- ['大丈夫？顔色悪いよ','Are you okay? You look pale','だいじょうぶ、ありがとう','I am okay, thanks','大丈夫です、ありがとうございます'],
- ['明日も来る？','Coming tomorrow too?','また あしたね','See you tomorrow','また明日お会いしましょう'],
- ['無理してない？','You are not pushing yourself?','むりしないでね','Do not push yourself (to her)','ご無理なさらないでください'],
- ['好き？','Do you like me?','すきだよ','I like you','好きです'],
- ['キャンプ行きたいな','I want to go camping','いっしょに 行こう','Let us go together','一緒に行きましょう'],
- ['今日楽しかった','Today was fun','ぼくも楽しかった','Me too, it was fun','私も楽しかったです'],
-];
-const MOM=[
- ['いらっしゃい、どうぞ入って','Welcome, please come in','お邪魔します','I intrude (entering)','お邪魔するよ'],
- ['ご飯できたわよ','Dinner is ready','いただきます','Before eating','いただくよ'],
- ['味はどう？','How is the taste?','とてもおいしいです','It is very delicious','すごくうまい'],
- ['これは煮物よ','This is nimono','作り方を教えていただけますか？','Could you teach me the recipe?','作り方教えて'],
- ['おかわりは？','Seconds?','もう少し頂いてもいいですか？','May I have a little more?','もっとちょうだい'],
- ['もう食べられない？','Cannot eat more?','もうお腹いっぱいです。ごちそうさまでした','I am full, thank you for the meal','もう無理、ごちそうさま'],
- ['片付けは私がするわ','I will clean up','洗い物をさせてください','Please let me do the dishes','洗い物するよ'],
- ['何か手伝う？','Need help with something?','何かお手伝いできることはありますか？','Is there anything I can help with?','何か手伝おうか？'],
- ['重いでしょう','That must be heavy','お持ちします','I will carry that (humble)','持つよ'],
- ['立ってないで座って','Do not stand, sit','どうぞお座りください','Please, have a seat (to her)','座って'],
- ['最近どう？','How have you been?','いかがお過ごしですか？','How have you been? (respectful)','最近どう？'],
- ['趣味は絵なの','My hobby is painting','素晴らしいですね','That is wonderful','すごいね'],
- ['これ、私が作ったの','I made this','どなたが作られたんですか？','Who made this? (respectful)','誰が作ったの？'],
- ['日本語、勉強してるの？','Studying Japanese?','日本語を勉強しています。まだ上手じゃありませんが、頑張ります','I am studying. Not good yet, but I will do my best','日本語勉強してる。まだ下手だけど頑張る'],
- ['それは何て言うの？','How do you say that?','これは日本語で何と言いますか？','How do you say this in Japanese?','これは日本語で何て言うの？'],
- ['もう帰るの？','Leaving already?','お邪魔しました、ありがとうございました','Thank you for having me (leaving)','じゃあね、ありがとう'],
-];
-const npcs={
- afu:{name:'Af-chan',data:AFU,meter:'affection',pitch:1.35,rate:.95,
-   good:'えへへ、うれしい！',bonk:'かたいよ〜！もっと普通に話して？',wrong:'え？どういうこと？'},
- mom:{name:'お母さん',data:MOM,meter:'approval',pitch:.85,rate:.8,
-   good:'まあ、丁寧ね。嬉しいわ。',bonk:'あら…もう少し丁寧にね。',wrong:'あら、どういう意味かしら？'},
-};
 state.affection=0; state.approval=0; state.npc=null; state.npcIdx={afu:0,mom:0};
 function speakAs(text,npc){
   try{ const u=new SpeechSynthesisUtterance(text); u.lang='ja-JP';
@@ -527,21 +479,16 @@ function setMeters(){
 }
 function talkNpc(kind){
   const npc=npcs[kind]; state.npc=kind; state.mode='talk'; state.phase='talk';
-  const i=state.npcIdx[kind]%npc.data.length;
-  const [line,sub,correct,gloss,register]=npc.data[i];
-  const others=shuffle(npc.data.filter((_,j)=>j!==i)).slice(0,2).map(x=>x[2]);
+  const built=buildChoices({phrases:npc.data},state.npcIdx[kind]);
+  const {line,sub,gloss}=built;
   $('speaker').textContent=npc.name;
   say(line,`${sub} · Reply: "${gloss}" · phrases unvalidated`);
   speakAs(line,npc);
   const sprite=kind==='afu'?afuSprite:momSprite;
-  tween(500,k=>{sprite.position.y=1.05+Math.abs(Math.sin(k*Math.PI*3))*.09;},
-    ()=>sprite.position.y=1.05);
-  choices(shuffle([
-    {label:correct,fn:()=>answerNpc('good')},
-    {label:register,fn:()=>answerNpc('bonk')},
-    {label:others[0],fn:()=>answerNpc('wrong')},
-    {label:others[1],fn:()=>answerNpc('wrong')},
-  ]));
+  const baseY=sprite.position.y;
+  tween(500,k=>{sprite.position.y=baseY+Math.abs(Math.sin(k*Math.PI*3))*.09;},
+    ()=>sprite.position.y=baseY);
+  choices(built.choices.map(c=>({label:c.label,fn:()=>answerNpc(c.kind)})));
 }
 function answerNpc(kind){
   if(state.phase!=='talk') return;
@@ -549,12 +496,12 @@ function answerNpc(kind){
   const npc=npcs[state.npc];
   const sprite=state.npc==='afu'?afuSprite:momSprite;
   if(kind==='good'){
-    state[npc.meter]=clamp(state[npc.meter]+4,0,100);
+    state[npc.meter]=applyMeter(state[npc.meter],'good');
     burst(sprite.position.clone().add(new THREE.Vector3(0,.7,0)),
       state.npc==='afu'?0xff8fb3:0xc5e08a,16);
     tween(600,k=>{sprite.rotation.z=Math.sin(k*Math.PI)*.12;},()=>sprite.rotation.z=0);
   }else if(kind==='bonk'){
-    state[npc.meter]=clamp(state[npc.meter]-2,0,100);
+    state[npc.meter]=applyMeter(state[npc.meter],'bonk');
     tween(600,k=>{sprite.rotation.z=Math.sin(k*Math.PI*4)*.09;},()=>sprite.rotation.z=0);
   }
   setMeters();
@@ -571,11 +518,6 @@ function answerNpc(kind){
 
 
 // ---------- v0.4.0 room build-outs ----------
-const VOCAB=[
- ['酒','さけ','sake / alcohol'],['水','みず','water'],['猫','ねこ','cat'],
- ['店','みせ','shop'],['魚','さかな','fish'],['肉','にく','meat'],
- ['飯','めし','meal / rice'],['金','かね','money'],
-];
 state.vocab=new Set(); state.questDone=false;
 const examinables=[
  {id:'board',pos:new THREE.Vector3(-6.4,1.2,-3),label:'掲示板を読む Read notice board',
@@ -644,13 +586,30 @@ const examinables=[
     }
     choices([{label:'酒場へ Back',fn:closeTalk}]); }},
 ];
-function closeTalk(){ state.mode='explore'; state.phase=null; state.npc=null;
+function closeTalk(){ state.mode='explore'; state.phase=null; state.npc=null; state.busy=false;
+  $('drawPanel').classList.add('hidden');
   $('speaker').textContent='案山子 (かかし)'; $('dialogue').classList.add('hidden'); }
 function nearestExaminable(){
   let best=null,bd=2.4;
   for(const e of examinables){ const d=player.position.distanceTo(e.pos);
     if(d<bd){bd=d;best=e;} }
   return best;
+}
+
+// Furniture collision (explore only): circle colliders, player radius .3.
+// Round tables r1.05, low table, barrels r.48; counter is an AABB.
+const COLLIDERS=[[-4.4,-1.5,1.05],[4.6,.8,1.05],[-4.8,2.8,1.05],[-4.4,1.8,.85],
+  [6,-3.4,.48],[5.2,-3.6,.48],[-6.2,3.8,.48],[6.1,-4.6,.5],[5.2,-4.8,.45]];
+function resolveCollisions(){
+  for(const [cx,cz,r] of COLLIDERS){
+    const dx=player.position.x-cx, dz=player.position.z-cz, min=r+.3;
+    const d2=dx*dx+dz*dz;
+    if(d2<min*min&&d2>1e-6){ const d=Math.sqrt(d2);
+      player.position.x=cx+dx/d*min; player.position.z=cz+dz/d*min; }
+  }
+  // counter AABB x[1.7,6.7] z[-5.7,-4.7], expanded by player radius
+  if(player.position.x>1.4&&player.position.x<7&&player.position.z>-6&&player.position.z<-4.4)
+    player.position.z=-4.4;
 }
 
 // ---------- Loop ----------
@@ -679,7 +638,7 @@ function tick(){
   catSprite.lookAt(camera.position.x,catSprite.position.y,camera.position.z);
   catSprite.rotation.z=Math.sin(t*2.2)*.05;
   facePlayer(afuSprite,'af-chan'); facePlayer(momSprite,'mom');
-  facePlayer(innkeeperSprite,'innkeeper'); facePlayer(catSprite,'cat');
+  facePlayer(innkeeperSprite,'innkeeper'); facePlayer(catSprite,'cat'); facePlayer(dummy,'dummy');
 
   if(state.mode==='explore'){
     let dx=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+stickVec.x;
@@ -687,6 +646,7 @@ function tick(){
     const len=Math.hypot(dx,dz); if(len>1){dx/=len;dz/=len;}
     player.position.x=clamp(player.position.x+dx*dt*4.2,-6.2,6.2);
     player.position.z=clamp(player.position.z+dz*dt*4.2,-4.6,5.2);
+    resolveCollisions();
     player.position.y=1.05+(len>.1?Math.abs(Math.sin(t*9))*.07:0);
     const nearWho=player.position.distanceTo(afuSprite.position)<2.4?'Af-chan と話す':
       player.position.distanceTo(momSprite.position)<2.4?'お母さんと話す':
@@ -695,11 +655,18 @@ function tick(){
     $('prompt').classList.toggle('hidden',!nearWho);
     camera.position.lerp(new THREE.Vector3(player.position.x*.55,5.6,player.position.z+8.2),.06);
     camera.lookAt(player.position.x*.7,1.1,player.position.z-2.4);
+  }else if(state.mode==='talk'&&state.npc){
+    $('prompt').classList.add('hidden');
+    // Dialogue camera: frame the speaker, player over shoulder.
+    const sp=state.npc==='afu'?afuSprite:momSprite;
+    const mid=sp.position.clone().add(player.position).multiplyScalar(.5);
+    camera.position.lerp(new THREE.Vector3(mid.x,2.6,mid.z+5.6),.08);
+    camera.lookAt(sp.position.x,1.25,sp.position.z);
   }else{
     $('prompt').classList.add('hidden');
     // Storm-style arena camera: behind player, dummy centered.
-    camera.position.lerp(new THREE.Vector3(player.position.x*.7,2.5,player.position.z+5.4),.08);
-    camera.lookAt(dummy.position.x,1.35,dummy.position.z);
+    camera.position.lerp(new THREE.Vector3(player.position.x*.55-.25,2.5,player.position.z+5.4),.08);
+    camera.lookAt((player.position.x+dummy.position.x)/2,1.35,dummy.position.z);
     if(state.phase==='dodge'){
       const left=state.deadline-performance.now();
       $('timer').style.width=clamp(left/state.windowMs*100,0,100)+'%';
@@ -719,15 +686,38 @@ $('recordBtn').addEventListener('click',()=>{
     recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
     recChunks=[];
     recorder.ondataavailable=e=>e.data.size&&recChunks.push(e.data);
-    recorder.onstop=()=>{
+    recorder.onstop=async()=>{
       const blob=new Blob(recChunks,{type:'video/webm'});
-      const a=document.createElement('a');
-      a.href=URL.createObjectURL(blob);
-      a.download='tavern-dummy-clip.webm'; a.click();
+      await shareOrDownload(blob,`tavern-dummy-${captureTag()}.webm`,'video/webm');
       recorder=null; $('recordBtn').textContent='● Record';
     };
     recorder.start();
     $('recordBtn').textContent='■ Stop';
   }catch(e){ $('recordBtn').textContent='Record unsupported'; }
 });
+// Photo & clip sharing: Web Share API with download fallback.
+// Gives AI PR review / automated testing direct visual context.
+function captureTag(){
+  const npc=state.npc?state.npc+'-':'';
+  const phase=state.phase?state.phase+'-':'';
+  return `${state.mode}-${npc}${phase}${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}`;
+}
+async function shareOrDownload(blob,name,type){
+  const file=new File([blob],name,{type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file],title:'Tavern Dummy',text:'Module Language Learning capture'}); return; }
+    catch(e){ if(e.name==='AbortError') return; }
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function capturePhoto(){
+  renderer.render(scene,camera);
+  canvas.toBlob(async blob=>{
+    if(blob) await shareOrDownload(blob,`tavern-dummy-${captureTag()}.png`,'image/png');
+  },'image/png');
+}
+$('photoBtn').addEventListener('click',capturePhoto);
+addEventListener('keydown',e=>{ if(e.key==='p'||e.key==='P') capturePhoto(); });
 setBars(); setMeters(); tick();

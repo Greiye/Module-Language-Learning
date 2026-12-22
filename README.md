@@ -4,7 +4,7 @@ Learn Japanese by fighting through Artheria. Immersion-first language
 learning module: comprehensible input (i+1) + output + feedback + spaced
 repetition, disguised as an RPG.
 
-**Current version: v0.5.0** — vertical slice. HD-2D tavern room (Three.js,
+**Current version: v0.6.0** — vertical slice. HD-2D tavern room (Three.js,
 responsive mouse + touch) with a haunted talking training dummy.
 
 - Explore the tavern (WASD / arrows / touch stick), talk to the dummy (E).
@@ -25,3 +25,5 @@ and versioning: [docs/PLAN.md](docs/PLAN.md)
 
 Assets: procedural canvas sprites and Three.js geometry — no external
 asset files. Three.js via CDN (unpkg).
+
+<!-- deploy retry 2026-12-21 -->

@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.6.0
+- Core extraction: language mechanics moved to engine-agnostic core/ (lexicon, mastery, dialogue, content loader), adapters/ integration guide, tests/. Content pack content/ja-tavern.json now actually loaded at runtime with embedded fallback. No behavior change.
+
 ## v0.5.0
 - Generated Japanese-Filipino tavern art kit implemented: character sprites (Af-chan, mom, innkeeper, dummy, cat, player), scene plate backdrop, props (maneki-neko, parol, andon). Full kit in assets/ with manifest.
 
