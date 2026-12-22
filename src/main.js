@@ -137,6 +137,18 @@ function facePlayer(mesh,name){
   if(mesh.userData.dir!==idx){ mesh.userData.dir=idx; mesh.material.map=npcDirs[name][map[idx]]; mesh.material.needsUpdate=true;
     mesh.scale.x=DIR_ASPECT[name][idx]/mesh.userData.baseAspect; }
 }
+// Player facing follows movement vector (dx east+, dz south+ toward camera);
+// idle keeps last facing. Battle sets east explicitly (player left of dummy).
+function setPlayerDir(idx){
+  if(!npcDirs.player) npcDirs.player=dirTextures('player');
+  if(player.userData.dir!==idx){ player.userData.dir=idx; player.material.map=npcDirs.player[idx];
+    player.material.needsUpdate=true;
+    player.scale.x=DIR_ASPECT.player[idx]/player.userData.baseAspect; }
+}
+function faceMove(dx,dz){
+  let idx=Math.round(Math.atan2(dx,dz)/(Math.PI/4))%8; if(idx<0)idx+=8;
+  setPlayerDir(idx);
+}
 // tile textures: tatami floor overlay, capiz + shoji wall panels
 function tilePlane(path,w,h,x,y,z,ry=0,rx=0,repX=1,repY=1){
   const t=texLoader.load(path); t.colorSpace=THREE.SRGBColorSpace;
@@ -395,7 +407,7 @@ function interact(){
   const near=nearestInteractable();
   if(!near) return;
   if(near.run) return near.run();
-  state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars();
+  state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars(); setPlayerDir(2);
   for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x*1.45,.95,tb.z),900);
   moveTo(player,new THREE.Vector3(BATTLE_X,1.05,.6),600);
   tween(900,k=>{ dummy.position.y=1.25+Math.sin(k*Math.PI)*.85; dummy.rotation.z=Math.sin(k*Math.PI*2)*.18; },
@@ -949,7 +961,7 @@ function setCellarTint(on){
 }
 function enterCellar(){
   state.cellarRun=createCellarRun();
-  state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars();
+  state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars(); setPlayerDir(2);
   setCellarTint(true);
   for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x*1.45,.95,tb.z),900);
   moveTo(player,new THREE.Vector3(BATTLE_X,1.05,.6),600);
@@ -1026,6 +1038,7 @@ function tick(){
     let dx=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+stickVec.x;
     let dz=(keys['s']||keys['arrowdown']?1:0)-(keys['w']||keys['arrowup']?1:0)+stickVec.y;
     const len=Math.hypot(dx,dz); if(len>1){dx/=len;dz/=len;}
+    if(len>.1) faceMove(dx,dz);
     player.position.x=clamp(player.position.x+dx*dt*4.2,-6.2,6.2);
     player.position.z=clamp(player.position.z+dz*dt*4.2,-4.6,5.2);
     resolveCollisions();

@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.0.2
+- Player 8-direction facing: sprite now turns with movement vector (profile/back/three-quarter views), idle keeps last facing; battle/cellar set east profile facing the dummy. Previously player was static front-facing in all directions.
+
 ## v1.0.1
 - Fix HP loss showing after a successful dodge: held movement-arrow auto-repeat no longer answers the next dodge phase (fresh press required), 180ms deadline grace so a correct input at the timer boundary counts as a dodge, stale dodge buttons cleared on answer. Successful dodge = zero HP loss.
 - Fix backdrop strip above tavern walls in dialogue/battle cameras: walls/beams raised 5 -> 8, scene plate fitted inside back wall (14x7.84, floor to y=7.84).
