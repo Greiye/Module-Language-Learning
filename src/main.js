@@ -3,12 +3,16 @@ import * as LP from './lowpoly.js';
 import { DIRECTIONS as CORE_DIRECTIONS, STROKES, VOCAB as CORE_VOCAB,
   createMastery, recordSuccess, scaffoldText, ghostLevel as coreGhostLevel,
   dodgeWindowMs, buildChoices, applyMeter, loadContentPack, npcsFromPack, DEFAULT_PACK,
-  defaultStorage, stateFromSave, createAutosaver }
+  defaultStorage, stateFromSave, createAutosaver, pendingUnlock, nextThreshold,
+  markUnlocked, unlockScene, registerUnlocked, createPairSession, buildPairChoices,
+  answerPair, applyPairMeter, REGISTER_MIN }
   from '../core/index.js';
 let DIRECTIONS=CORE_DIRECTIONS;
 let VOCAB=CORE_VOCAB;
 let npcs=npcsFromPack(DEFAULT_PACK);
-loadContentPack().then(pack=>{ DIRECTIONS=pack.directions; VOCAB=pack.vocab; npcs=npcsFromPack(pack); });
+let registerPairs=DEFAULT_PACK.registerPairs??[];
+loadContentPack().then(pack=>{ DIRECTIONS=pack.directions; VOCAB=pack.vocab; npcs=npcsFromPack(pack);
+  registerPairs=pack.registerPairs??registerPairs; });
 
 // v0.5.0 generated art assets. v0.4.0 room build-outs. v0.3.2 recorder. v0.3.0 Af-chan + mom. v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
 // Dodge QTE = comprehension. Riposte = production (reply > translate).
@@ -16,6 +20,7 @@ const state = {
   mode:'explore', playerHp:100, dummyHp:100,
   mastery:createMastery(DIRECTIONS.map(d=>d.id)),
   affection:0, approval:0, vocab:new Set(), questDone:false, hasFish:false,
+  unlocks:{afu:[],mom:[]}, pairSession:null, registerIdx:0,
   seen:new Set(), current:null, deadline:0, windowMs:0, phase:null, busy:false,
 };
 // v0.7.0 persistence: restore progress, autosave (debounced) on change.
@@ -25,7 +30,7 @@ const saveStorage=defaultStorage();
   state.mastery={...state.mastery,...restored.mastery};
   state.affection=restored.affection; state.approval=restored.approval;
   state.vocab=restored.vocab; state.questDone=restored.questDone;
-  state.hasFish=restored.hasFish;
+  state.hasFish=restored.hasFish; state.unlocks=restored.unlocks;
   state.seen=new Set(Object.keys(state.mastery).filter(id=>state.mastery[id]>0));
 }
 const autosaver=createAutosaver(saveStorage,()=>state,500);
@@ -228,6 +233,7 @@ $('resetBtn').addEventListener('click',()=>{
   state.mastery=createMastery(DIRECTIONS.map(d=>d.id));
   state.affection=0; state.approval=0; state.vocab=new Set();
   state.questDone=false; state.hasFish=false; state.seen=new Set();
+  state.unlocks={afu:[],mom:[]}; state.pairSession=null;
   state.npcIdx={afu:0,mom:0};
   setMeters(); $('notebook').classList.add('hidden');
 });
@@ -500,9 +506,19 @@ function speakAs(text,npc){
 function setMeters(){
   $('affection').style.width=state.affection+'%';
   $('approval').style.width=state.approval+'%';
+  const na=nextThreshold(state.affection), nm=nextThreshold(state.approval);
+  $('affectionLabel').textContent=na?`Af-chan ♥→${na}`:'Af-chan ♥ MAX';
+  $('approvalLabel').textContent=nm?`お母さん→${nm}`:'お母さん MAX';
+  const open=registerUnlocked(state.affection,state.approval);
+  $('registerBtn').disabled=!open;
+  $('registerBtn').title=open?'Paired casual vs respectful practice'
+    :`Needs affection and approval ${REGISTER_MIN}+ (now ${state.affection}/${state.approval})`;
 }
 function talkNpc(kind){
-  const npc=npcs[kind]; state.npc=kind; state.mode='talk'; state.phase='talk';
+  const npc=npcs[kind]; state.npc=kind; state.mode='talk';
+  const pending=pendingUnlock(state[npc.meter],state.unlocks[kind]);
+  if(pending!==null&&unlockScene(npc,pending)) return playUnlockScene(kind,pending);
+  state.phase='talk';
   const built=buildChoices({phrases:npc.data},state.npcIdx[kind]);
   const {line,sub,gloss}=built;
   $('speaker').textContent=npc.name;
@@ -539,6 +555,80 @@ function answerNpc(kind){
              $('speaker').textContent='案山子 (かかし)';
              $('dialogue').classList.add('hidden');}}]);
 }
+
+
+// ---------- v0.8.0 unlock scenes + paired register practice ----------
+function playUnlockScene(kind,threshold,lineIdx=0){
+  const npc=npcs[kind], scene=unlockScene(npc,threshold);
+  state.npc=kind; state.mode='talk'; state.phase='unlock';
+  const [line,gloss]=scene.lines[lineIdx];
+  $('speaker').textContent=`${npc.name} ★${threshold} ${scene.title}`;
+  say(line,`${gloss} · scene unvalidated`);
+  speakAs(line,npc);
+  const sprite=kind==='afu'?afuSprite:momSprite;
+  burst(sprite.position.clone().add(new THREE.Vector3(0,.9,0)),
+    kind==='afu'?0xff8fb3:0xc5e08a,22);
+  const last=lineIdx>=scene.lines.length-1;
+  choices([{label:last?'ありがとう Continue':'つづける Continue',fn:()=>{
+    if(!last) return playUnlockScene(kind,threshold,lineIdx+1);
+    state.unlocks=markUnlocked(state.unlocks,kind,threshold); scheduleSave();
+    say('★ 解放！',`Unlocked: ${npc.name} ${threshold} scene "${scene.title}".`);
+    choices([{label:'つづける Continue',fn:()=>talkNpc(kind)},
+             {label:'酒場へ Back',fn:closeTalk}]);
+  }}]);
+}
+function startRegisterPractice(){
+  if(state.mode!=='explore'||state.busy) return;
+  if(!registerUnlocked(state.affection,state.approval)) return;
+  state.pairSession=createPairSession(registerPairs,state.registerIdx);
+  state.registerIdx=(state.registerIdx+1)%Math.max(registerPairs.length,1);
+  state.mode='talk';
+  nextPairStep();
+}
+function nextPairStep(){
+  const built=buildPairChoices(state.pairSession);
+  if(!built) return finishRegisterPractice();
+  const npc=npcs[built.npc]; state.npc=built.npc; state.phase='register';
+  $('speaker').textContent=`${npc.name} · ${built.register==='casual'?'casual':'respectful'}`;
+  say(built.data.line,
+    `${built.data.sub} · Say: "${built.pair.meaning}" · ${built.register} register · phrases unvalidated`);
+  speakAs(built.data.line,npc);
+  choices(built.choices.map(c=>({label:c.label,fn:()=>answerPairStep(c.kind)})));
+}
+function answerPairStep(kind){
+  if(state.phase!=='register') return;
+  state.phase=null;
+  const r=answerPair(state.pairSession,kind);
+  if(!r) return finishRegisterPractice();
+  state[r.meter]=applyPairMeter(state[r.meter],kind);
+  setMeters(); scheduleSave();
+  const npc=npcs[r.npc];
+  const sprite=r.npc==='afu'?afuSprite:momSprite;
+  if(kind==='good') burst(sprite.position.clone().add(new THREE.Vector3(0,.7,0)),
+    r.npc==='afu'?0xff8fb3:0xc5e08a,14);
+  else if(kind==='bonk')
+    tween(600,k=>{sprite.rotation.z=Math.sin(k*Math.PI*4)*.09;},()=>sprite.rotation.z=0);
+  say(npc[kind],
+    `${kind==='good'?`+2 ${r.meter}`:kind==='bonk'?'Register bonk −2':'No gain'} · 「${r.correct}」= ${r.gloss} · ${r.note}`);
+  speakAs(npc[kind],npc);
+  choices([{label:r.done?'おわり Finish':'つづける Continue',
+    fn:()=>r.done?finishRegisterPractice():nextPairStep()},
+           {label:'酒場へ Back',fn:closeTalk}]);
+}
+function finishRegisterPractice(){
+  const s=state.pairSession; state.pairSession=null; state.phase=null;
+  const good=s?s.results.filter(r=>r.kind==='good').length:0;
+  const total=s?s.results.length:0;
+  const waiting=['afu','mom'].filter(k=>
+    pendingUnlock(state[npcs[k].meter],state.unlocks[k])!==null)
+    .map(k=>npcs[k].name);
+  $('speaker').textContent='練習 Register practice';
+  say('お疲れさま！',
+    `Register practice done: ${good}/${total} correct register.`+
+    (waiting.length?` ★ Unlock scene waiting with ${waiting.join(' and ')} — go talk.`:''));
+  choices([{label:'酒場へ Back',fn:closeTalk}]);
+}
+$('registerBtn').addEventListener('click',startRegisterPractice);
 
 
 // ---------- v0.4.0 room build-outs ----------
@@ -610,6 +700,7 @@ const examinables=[
     choices([{label:'酒場へ Back',fn:closeTalk}]); }},
 ];
 function closeTalk(){ state.mode='explore'; state.phase=null; state.npc=null; state.busy=false;
+  state.pairSession=null;
   $('drawPanel').classList.add('hidden');
   $('speaker').textContent='案山子 (かかし)'; $('dialogue').classList.add('hidden'); }
 function nearestExaminable(){

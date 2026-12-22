@@ -5,6 +5,10 @@ export function validatePack(pack){
   if(!Array.isArray(pack.directions)||!pack.directions.length) return false;
   if(!pack.npcs||!pack.npcs.afu||!pack.npcs.mom) return false;
   if(!Array.isArray(pack.vocab)) return false;
+  // v0.8.0 scenes optional for older packs; validated when present.
+  if(pack.registerPairs!==undefined&&!Array.isArray(pack.registerPairs)) return false;
+  for(const n of Object.values(pack.npcs))
+    if(n.unlocks!==undefined&&!Array.isArray(n.unlocks)) return false;
   return true;
 }
 export async function loadContentPack(url='content/ja-tavern.json',fetchFn=globalThis.fetch){
@@ -22,6 +26,6 @@ export function npcsFromPack(pack){
   const out={};
   for(const [id,n] of Object.entries(pack.npcs))
     out[id]={name:n.name,data:n.phrases,meter:n.meter,pitch:n.pitch,rate:n.rate,
-      good:n.good,bonk:n.bonk,wrong:n.wrong};
+      good:n.good,bonk:n.bonk,wrong:n.wrong,unlocks:n.unlocks??[]};
   return out;
 }
