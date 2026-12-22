@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.7.0
+- Persistence: core/save.js save format v1 (mastery, meters, vocab, quest flags, updatedAt) with validation, migration stub, localStorage adapter + in-memory fallback. Autosave debounced 500ms on state change, restore on load, Reset progress button with confirm. Tests: tests/save.test.mjs.
+
 ## v0.6.0
 - Core extraction: language mechanics moved to engine-agnostic core/ (lexicon, mastery, dialogue, content loader), adapters/ integration guide, tests/. Content pack content/ja-tavern.json now actually loaded at runtime with embedded fallback. No behavior change.
 
