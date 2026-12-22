@@ -746,7 +746,7 @@ $('recordBtn').addEventListener('click',()=>{
     recorder.ondataavailable=e=>e.data.size&&recChunks.push(e.data);
     recorder.onstop=async()=>{
       const blob=new Blob(recChunks,{type:'video/webm'});
-      await shareOrDownload(blob,'tavern-dummy-clip.webm','video/webm');
+      await shareOrDownload(blob,`tavern-dummy-${captureTag()}.webm`,'video/webm');
       recorder=null; $('recordBtn').textContent='● Record';
     };
     recorder.start();
@@ -755,6 +755,11 @@ $('recordBtn').addEventListener('click',()=>{
 });
 // Photo & clip sharing: Web Share API with download fallback.
 // Gives AI PR review / automated testing direct visual context.
+function captureTag(){
+  const npc=state.npc?state.npc+'-':'';
+  const phase=state.phase?state.phase+'-':'';
+  return `${state.mode}-${npc}${phase}${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}`;
+}
 async function shareOrDownload(blob,name,type){
   const file=new File([blob],name,{type});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
@@ -768,7 +773,7 @@ async function shareOrDownload(blob,name,type){
 function capturePhoto(){
   renderer.render(scene,camera);
   canvas.toBlob(async blob=>{
-    if(blob) await shareOrDownload(blob,'tavern-dummy-photo.png','image/png');
+    if(blob) await shareOrDownload(blob,`tavern-dummy-${captureTag()}.png`,'image/png');
   },'image/png');
 }
 $('photoBtn').addEventListener('click',capturePhoto);
