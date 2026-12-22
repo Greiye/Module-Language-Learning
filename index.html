@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Tavern Dummy — Module Language Learning v1.0.0</title>
+<title>Tavern Dummy — Module Language Learning v1.0.1</title>
 <link rel="stylesheet" href="src/style.css">
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}
@@ -13,18 +13,20 @@
 <div id="app">
   <canvas id="game"></canvas>
   <div id="hud">
-    <div id="title">酒場の案山子 <span>Tavern Dummy · v1.0.0</span></div>
+    <div id="title">酒場の案山子 <span>Tavern Dummy · v1.0.1</span></div>
     <div id="bars">
       <div class="bar"><label>You</label><div class="track"><div id="playerHp"></div></div></div>
       <div class="bar"><label>案山子</label><div class="track"><div id="dummyHp"></div></div></div>
     <div class="bar"><label id="affectionLabel">Af-chan ♥→25</label><div class="track"><div id="affection"></div></div></div>
     <div class="bar"><label id="approvalLabel">お母さん→25</label><div class="track"><div id="approval"></div></div></div>
     </div>
-    <button id="notebookBtn" type="button">Notebook</button>
-    <button id="recordBtn" type="button">● Record</button>
-    <button id="photoBtn" type="button">📷 Photo</button>
-    <button id="registerBtn" type="button" disabled>Register 練習</button>
-    <button id="resetBtn" type="button">Reset progress</button>
+    <div id="toolbar">
+      <button id="notebookBtn" type="button">Notebook</button>
+      <button id="recordBtn" type="button">● Record</button>
+      <button id="photoBtn" type="button">📷 Photo</button>
+      <button id="registerBtn" type="button" disabled>Register 練習</button>
+      <button id="resetBtn" type="button">Reset progress</button>
+    </div>
   </div>
   <div id="prompt" class="hidden">E / Tap — Talk to the dummy 話す</div>
   <div id="dialogue" class="hidden">

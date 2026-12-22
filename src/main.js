@@ -80,9 +80,9 @@ function box(w,h,d,c,x,y,z,ry=0){
 }
 // floor planks + walls
 for(let i=0;i<12;i++) box(14,.18,1.02,i%2?0x6b4423:0x7a4f28,0,-.09,-5.5+i);
-box(14,5,.4,0x8a6a4a,0,2.5,-6.2); box(.4,5,12,0x7d5f42,-7,2.5,0); box(.4,5,12,0x7d5f42,7,2.5,0);
+box(14,8,.4,0x8a6a4a,0,4,-6.2); box(.4,8,12,0x7d5f42,-7,4,0); box(.4,8,12,0x7d5f42,7,4,0);
 // beams, bar, tables, barrels, fireplace
-for(const x of[-5,0,5]) box(.35,5,.35,0x4a2f18,x,2.5,-5.9);
+for(const x of[-5,0,5]) box(.35,8,.35,0x4a2f18,x,4,-5.9);
 box(5,1.15,1,0x5a3a1e,4.2,.58,-5.2); box(5.3,.14,1.25,0x8a5a30,4.2,1.22,-5.2);
 const tables=[];
 for(const [x,z] of [[-4.4,-1.5],[4.6,.8],[-4.8,2.8]]){
@@ -124,7 +124,7 @@ const DIR_ASPECT={
   'mom':[.393,.557,.521,.388,.471,.385,.549,.362],
   'innkeeper':[.427,.5,.5,.474,.466,.492,.315,.411],
   'dummy':[.588,.608,.608,.603,.578,.588,.608,.583],
-  'player':[.332,.417,.387,.337,.392,.337,.412,.342],
+  'player':[.322,.281,.186,.286,.322,.286,.196,.307],
   'cat':[.565,.667,.668,.681,.684,.688,.69,.643]};
 function dirTextures(name){ return DIRS.map(d=>{ const t=texLoader.load(`assets/characters/${name}/${d}.png`);
   t.colorSpace=THREE.SRGBColorSpace; t.magFilter=THREE.NearestFilter; t.minFilter=THREE.NearestFilter; t.generateMipmaps=false; return t; }); }
@@ -174,11 +174,11 @@ const lpManeki=LP.manekiNeko(); lpManeki.position.set(2.6,1.24,-5.1); lpManeki.s
 const lpFloor=LP.tatamiFloor(); lpFloor.position.y=.02; scene.add(lpFloor);
 // backdrop plate + tatami floor texture
 const plateTex=texLoader.load('assets/scene/tavern-plate.jpg'); plateTex.colorSpace=THREE.SRGBColorSpace;
-const plate=new THREE.Mesh(new THREE.PlaneGeometry(15,8.4),
+const plate=new THREE.Mesh(new THREE.PlaneGeometry(14,7.84),
   new THREE.MeshBasicMaterial({map:plateTex}));
-plate.position.set(0,3.4,-6.05); scene.add(plate);
-const player=texSprite('assets/characters/player/south.png',2.1,.33);
-player.position.set(0,1.05,3.4); player.userData.baseAspect=.33;
+plate.position.set(0,3.92,-6.05); scene.add(plate);
+const player=texSprite('assets/characters/player/south.png',2.1,.322);
+player.position.set(0,1.05,3.4); player.userData.baseAspect=.322;
 const dummy=texSprite('assets/characters/dummy/south.png',2.2,.59);
 dummy.position.set(0,1.25,-3.6);
 const afuSprite=texSprite('assets/characters/af-chan/south.png',2.35,.289);
@@ -281,7 +281,7 @@ addEventListener('keydown',e=>{
   if(e.key==='Escape'){ exitToExplore(); return; }
   keys[e.key.toLowerCase()]=true;
   if(e.key.toLowerCase()==='e') interact();
-  if(state.phase==='dodge' && e.key.startsWith('Arrow')){ e.preventDefault(); answerDodge(e.key); }
+  if(state.phase==='dodge' && e.key.startsWith('Arrow')){ e.preventDefault(); if(!e.repeat) answerDodge(e.key); }
 });
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 
@@ -367,20 +367,34 @@ function choices(list){
   }
 }
 const BATTLE_X=-.85; // player stands left of dummy so sprites do not overlap in arena camera
-function nearDummy(){ return player.position.distanceTo(dummy.position)<3.0; }
 function exitToExplore(){
   if(!$('notebook').classList.contains('hidden')){ $('notebook').classList.add('hidden'); return; }
   if(state.mode==='battle') endBattle();
   else if(state.mode==='talk') closeTalk();
 }
+// Single nearest-interactable resolver: prompt label and E/tap action
+// always agree, truly nearest within its radius wins (no fixed priority).
+function nearestInteractable(){
+  const cands=[
+    {pos:afuSprite.position,r:2.4,label:'Af-chan と話す',run:()=>talkNpc('afu')},
+    {pos:momSprite.position,r:2.4,label:'お母さんと話す',run:()=>talkNpc('mom')},
+    {pos:bardSprite.position,r:2.4,label:'Bard と話す ♪',run:talkBard},
+    ...patrons.filter(pt=>patronSprites[pt.id]).map(pt=>({
+      pos:patronSprites[pt.id].position,r:2.4,label:`${pt.name} と話す`,
+      run:()=>talkPatron(pt.id)})),
+    ...examinables.map(e=>({pos:e.pos,r:2.4,label:e.label,run:e.run})),
+    {pos:dummy.position,r:3.0,label:'案山子と話す Talk to the dummy',run:null}, // battle, below
+  ];
+  let best=null,bd=Infinity;
+  for(const c of cands){ const d=player.position.distanceTo(c.pos);
+    if(d<c.r&&d<bd){bd=d;best=c;} }
+  return best;
+}
 function interact(){
   if(state.mode!=='explore'||state.busy) return;
-  if(player.position.distanceTo(afuSprite.position)<2.4) return talkNpc('afu');
-  if(player.position.distanceTo(momSprite.position)<2.4) return talkNpc('mom');
-  if(player.position.distanceTo(bardSprite.position)<2.4) return talkBard();
-  const patron=nearestPatron(); if(patron) return talkPatron(patron.id);
-  const ex=nearestExaminable(); if(ex) return ex.run();
-  if(!nearDummy()) return;
+  const near=nearestInteractable();
+  if(!near) return;
+  if(near.run) return near.run();
   state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars();
   for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x*1.45,.95,tb.z),900);
   moveTo(player,new THREE.Vector3(BATTLE_X,1.05,.6),600);
@@ -407,9 +421,15 @@ function nextAttack(repeat=null){
 }
 function answerDodge(key){
   if(state.phase!=='dodge'||state.busy) return;
+  // Deadline grace: a correct input landing just after the timer frame
+  // still counts as a dodge (zero HP loss); timeout only bonks if no
+  // correct input arrived within the grace window.
+  if(key==='timeout'&&performance.now()<state.deadline+180) return;
   state.busy=true; state.phase=null; $('timerWrap').classList.add('hidden');
+  choices([]); // clear stale dodge buttons so they cannot answer twice
   const d=state.current;
   if(key===d.key){
+    setBars(); // successful dodge = zero HP loss, bar reasserted
     recordSuccess(state.mastery,d.id); scheduleSave();
     if(state.cellarRun){
       recordCellarRound(state.cellarRun,true);
@@ -733,13 +753,6 @@ $('registerBtn').addEventListener('click',startRegisterPractice);
 
 
 // ---------- v1.0.0 patrons (meter-free, register variety) ----------
-function nearestPatron(){
-  let best=null,bd=2.4;
-  for(const pt of patrons){ const sp=patronSprites[pt.id]; if(!sp) continue;
-    const d=player.position.distanceTo(sp.position);
-    if(d<bd){bd=d;best=pt;} }
-  return best;
-}
 function talkPatron(id){
   const patron=patrons.find(pt=>pt.id===id); if(!patron) return;
   state.npc=id; state.mode='talk'; state.phase='patron';
@@ -958,12 +971,6 @@ function closeTalk(){ state.mode='explore'; state.phase=null; state.npc=null; st
   state.pairSession=null; state.songSession=null;
   $('drawPanel').classList.add('hidden');
   $('speaker').textContent='案山子 (かかし)'; $('dialogue').classList.add('hidden'); }
-function nearestExaminable(){
-  let best=null,bd=2.4;
-  for(const e of examinables){ const d=player.position.distanceTo(e.pos);
-    if(d<bd){bd=d;best=e;} }
-  return best;
-}
 
 // Furniture collision (explore only): circle colliders, player radius .3.
 // Round tables r1.05, low table, barrels r.48; counter is an AABB.
@@ -1023,11 +1030,8 @@ function tick(){
     player.position.z=clamp(player.position.z+dz*dt*4.2,-4.6,5.2);
     resolveCollisions();
     player.position.y=1.05+(len>.1?Math.abs(Math.sin(t*9))*.07:0);
-    const nearWho=player.position.distanceTo(afuSprite.position)<2.4?'Af-chan と話す':
-      player.position.distanceTo(momSprite.position)<2.4?'お母さんと話す':
-      player.position.distanceTo(bardSprite.position)<2.4?'Bard と話す ♪':
-      nearestPatron()?`${nearestPatron().name} と話す`:
-      nearestExaminable()?nearestExaminable().label:nearDummy()?'案山子と話す Talk to the dummy':null;
+    const near=nearestInteractable();
+    const nearWho=near?near.label:null;
     $('prompt').textContent=nearWho?`E / Tap — ${nearWho}`:'';
     $('prompt').classList.toggle('hidden',!nearWho);
     camera.position.lerp(new THREE.Vector3(player.position.x*.55,5.6,player.position.z+8.2),.06);
@@ -1047,7 +1051,7 @@ function tick(){
     if(state.phase==='dodge'){
       const left=state.deadline-performance.now();
       $('timer').style.width=clamp(left/state.windowMs*100,0,100)+'%';
-      if(left<=0) answerDodge('timeout');
+      if(left<=-180) answerDodge('timeout');
     }
   }
   if(shake>0){ camera.position.x+=(Math.random()-.5)*shake*.35;
