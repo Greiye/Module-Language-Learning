@@ -194,6 +194,7 @@ const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xffe0b3,siz
 dust.position.y=2; scene.add(dust);
 const keys={}; const stickVec={x:0,y:0};
 addEventListener('keydown',e=>{
+  if(e.key==='Escape'){ exitToExplore(); return; }
   keys[e.key.toLowerCase()]=true;
   if(e.key.toLowerCase()==='e') interact();
   if(state.phase==='dodge' && e.key.startsWith('Arrow')){ e.preventDefault(); answerDodge(e.key); }
@@ -270,7 +271,13 @@ function choices(list){
     b.addEventListener('click',c.fn); boxEl.appendChild(b);
   }
 }
-function nearDummy(){ return player.position.distanceTo(dummy.position)<2.6; }
+const BATTLE_X=-.85; // player stands left of dummy so sprites do not overlap in arena camera
+function nearDummy(){ return player.position.distanceTo(dummy.position)<3.0; }
+function exitToExplore(){
+  if(!$('notebook').classList.contains('hidden')){ $('notebook').classList.add('hidden'); return; }
+  if(state.mode==='battle') endBattle();
+  else if(state.mode==='talk') closeTalk();
+}
 function interact(){
   if(state.mode!=='explore'||state.busy) return;
   if(player.position.distanceTo(afuSprite.position)<2.4) return talkNpc('afu');
@@ -279,7 +286,7 @@ function interact(){
   if(!nearDummy()) return;
   state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars();
   for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x*1.45,.95,tb.z),900);
-  moveTo(player,new THREE.Vector3(0,1.05,.6),600);
+  moveTo(player,new THREE.Vector3(BATTLE_X,1.05,.6),600);
   tween(900,k=>{ dummy.position.y=1.25+Math.sin(k*Math.PI)*.85; dummy.rotation.z=Math.sin(k*Math.PI*2)*.18; },
     ()=>{dummy.rotation.z=0;});
   say('かかしだ。にほんごで たたかおう！','I am the scarecrow. Let us fight in Japanese! Dodge the direction I call.');
@@ -293,6 +300,7 @@ function scaffold(d){
   return `${d.kanji}（${d.kana} · ${d.romaji}）！`;
 }
 function nextAttack(repeat=null){
+  if(state.mode!=='battle') return;
   if(state.dummyHp<=0) return win();
   if(state.playerHp<=0) return lose();
   const d=repeat||DIRECTIONS[Math.floor(Math.random()*DIRECTIONS.length)];
@@ -311,9 +319,10 @@ function answerDodge(key){
   const d=state.current;
   if(key===d.key){
     state.mastery[d.id]++;
-    const tx=clamp(d.id==='left'?-1.2:d.id==='right'?1.2:0,-2.4,2.4);
+    const tx=BATTLE_X+(d.id==='left'?-1.2:d.id==='right'?1.2:0);
     const ty=d.id==='up'?1.6:d.id==='down'?.62:1.05;
-    tween(180,k=>{ player.position.x=tx*ease(k);
+    const sx=player.position.x;
+    tween(180,k=>{ player.position.x=sx+(tx-sx)*ease(k);
       player.position.y=1.05+(ty-1.05)*ease(k)+Math.sin(k*Math.PI)*.22;
       player.scale.y=1-Math.sin(k*Math.PI)*.12; },
       ()=>{player.scale.y=1;});
@@ -326,10 +335,11 @@ function answerDodge(key){
     moveTo(player,new THREE.Vector3(player.position.x,1.05,player.position.z+.6),220);
     say(`ぼん！ ${d.kanji}は「${d.gloss}」だ。`,'Bonk! Listen again, slower.');
     speak(d.kana,.55);
-    setTimeout(()=>{player.position.y=1.05;nextAttack(d);},1300);
+    setTimeout(()=>{if(state.mode!=='battle')return;player.position.y=1.05;nextAttack(d);},1300);
   }
 }
 function riposte(){
+  if(state.mode!=='battle') return;
   const d=state.current, others=shuffle(DIRECTIONS.filter(x=>x.id!==d.id));
   state.phase='riposte'; state.busy=false;
   const opts=shuffle([
@@ -359,7 +369,7 @@ function hit(dmg,correct){
     speak(d.kana,.6);
   }
   setBars(); choices([]);
-  setTimeout(()=>{player.position.set(0,1.05,.6);nextAttack();},1250);
+  setTimeout(()=>{if(state.mode!=='battle')return;player.position.set(BATTLE_X,1.05,.6);nextAttack();},1250);
 }
 function win(){
   state.phase=null; choices([]);
@@ -375,9 +385,11 @@ function lose(){
            {label:'酒場へ Back to tavern',fn:endBattle}]);
 }
 function endBattle(){
-  state.mode='explore'; state.phase=null;
+  state.mode='explore'; state.phase=null; state.busy=false; state.npc=null;
   for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x,.95,tb.z),700);
   $('dialogue').classList.add('hidden'); $('timerWrap').classList.add('hidden');
+  $('drawPanel').classList.add('hidden');
+  $('speaker').textContent='案山子 (かかし)';
   player.position.set(0,1.05,1.2);
 }
 function showNotebook(){
@@ -645,13 +657,30 @@ const examinables=[
     }
     choices([{label:'酒場へ Back',fn:closeTalk}]); }},
 ];
-function closeTalk(){ state.mode='explore'; state.phase=null; state.npc=null;
+function closeTalk(){ state.mode='explore'; state.phase=null; state.npc=null; state.busy=false;
+  $('drawPanel').classList.add('hidden');
   $('speaker').textContent='案山子 (かかし)'; $('dialogue').classList.add('hidden'); }
 function nearestExaminable(){
   let best=null,bd=2.4;
   for(const e of examinables){ const d=player.position.distanceTo(e.pos);
     if(d<bd){bd=d;best=e;} }
   return best;
+}
+
+// Furniture collision (explore only): circle colliders, player radius .3.
+// Round tables r1.05, low table, barrels r.48; counter is an AABB.
+const COLLIDERS=[[-4.4,-1.5,1.05],[4.6,.8,1.05],[-4.8,2.8,1.05],[-4.4,1.8,.85],
+  [6,-3.4,.48],[5.2,-3.6,.48],[-6.2,3.8,.48],[6.1,-4.6,.5],[5.2,-4.8,.45]];
+function resolveCollisions(){
+  for(const [cx,cz,r] of COLLIDERS){
+    const dx=player.position.x-cx, dz=player.position.z-cz, min=r+.3;
+    const d2=dx*dx+dz*dz;
+    if(d2<min*min&&d2>1e-6){ const d=Math.sqrt(d2);
+      player.position.x=cx+dx/d*min; player.position.z=cz+dz/d*min; }
+  }
+  // counter AABB x[1.7,6.7] z[-5.7,-4.7], expanded by player radius
+  if(player.position.x>1.4&&player.position.x<7&&player.position.z>-6&&player.position.z<-4.4)
+    player.position.z=-4.4;
 }
 
 // ---------- Loop ----------
@@ -688,6 +717,7 @@ function tick(){
     const len=Math.hypot(dx,dz); if(len>1){dx/=len;dz/=len;}
     player.position.x=clamp(player.position.x+dx*dt*4.2,-6.2,6.2);
     player.position.z=clamp(player.position.z+dz*dt*4.2,-4.6,5.2);
+    resolveCollisions();
     player.position.y=1.05+(len>.1?Math.abs(Math.sin(t*9))*.07:0);
     const nearWho=player.position.distanceTo(afuSprite.position)<2.4?'Af-chan と話す':
       player.position.distanceTo(momSprite.position)<2.4?'お母さんと話す':
@@ -706,8 +736,8 @@ function tick(){
   }else{
     $('prompt').classList.add('hidden');
     // Storm-style arena camera: behind player, dummy centered.
-    camera.position.lerp(new THREE.Vector3(player.position.x*.7,2.5,player.position.z+5.4),.08);
-    camera.lookAt(dummy.position.x,1.35,dummy.position.z);
+    camera.position.lerp(new THREE.Vector3(player.position.x*.55-.25,2.5,player.position.z+5.4),.08);
+    camera.lookAt((player.position.x+dummy.position.x)/2,1.35,dummy.position.z);
     if(state.phase==='dodge'){
       const left=state.deadline-performance.now();
       $('timer').style.width=clamp(left/state.windowMs*100,0,100)+'%';
