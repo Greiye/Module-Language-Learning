@@ -85,7 +85,7 @@ function sprite(draw,w=256,h=320,scale=1.7){
 }
 const texLoader=new THREE.TextureLoader();
 function texSprite(path,scale=1.7,aspect=.62){
-  const tex=texLoader.load(path); tex.colorSpace=THREE.SRGBColorSpace; tex.magFilter=THREE.NearestFilter;
+  const tex=texLoader.load(path); tex.colorSpace=THREE.SRGBColorSpace; tex.magFilter=THREE.NearestFilter; tex.minFilter=THREE.NearestFilter; tex.generateMipmaps=false;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(scale*aspect,scale),
     new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,alphaTest:.08}));
   m.userData.baseAspect=aspect;
@@ -100,7 +100,7 @@ const DIR_ASPECT={
   'innkeeper':[.427,.5,.5,.474,.466,.492,.315,.411],
   'cat':[.565,.667,.668,.681,.684,.688,.69,.643]};
 function dirTextures(name){ return DIRS.map(d=>{ const t=texLoader.load(`assets/characters/${name}/${d}.png`);
-  t.colorSpace=THREE.SRGBColorSpace; t.magFilter=THREE.NearestFilter; return t; }); }
+  t.colorSpace=THREE.SRGBColorSpace; t.magFilter=THREE.NearestFilter; t.minFilter=THREE.NearestFilter; t.generateMipmaps=false; return t; }); }
 const npcDirs={};
 function facePlayer(mesh,name){
   if(!npcDirs[name]) npcDirs[name]=dirTextures(name);
