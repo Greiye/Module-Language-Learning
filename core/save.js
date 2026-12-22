@@ -1,6 +1,7 @@
 // Save format v1 + storage adapters. Engine-agnostic: hosts supply storage,
 // core owns shape, validation, migration. No DOM, no Three.js.
 import { clamp } from './mastery.js';
+import { normalizeUnlocks } from './scenes.js';
 
 export const SAVE_FORMAT_VERSION = 1;
 export const SAVE_KEY = 'module-language-learning.save.v1';
@@ -16,6 +17,7 @@ export function emptySave(now = Date.now()) {
     vocab: [],
     questDone: false,
     hasFish: false,
+    unlocks: { afu: [], mom: [] },
     updatedAt: new Date(now).toISOString(),
   };
 }
@@ -43,6 +45,8 @@ export function createSave(state = {}, now = Date.now()) {
     vocab: [...new Set(vocabRaw.filter(v => typeof v === 'string'))],
     questDone: src.questDone === true,
     hasFish: src.hasFish === true,
+    // Additive v1 field (v0.8.0): old saves lack it, default empty.
+    unlocks: normalizeUnlocks(src.unlocks),
     updatedAt: new Date(now).toISOString(),
   };
 }
@@ -74,6 +78,13 @@ export function validateSave(raw) {
   if (!isFiniteNumber(raw.meters.affection) || !isFiniteNumber(raw.meters.approval)) return false;
   if (!Array.isArray(raw.vocab) || !raw.vocab.every(v => typeof v === 'string')) return false;
   if (typeof raw.questDone !== 'boolean' || typeof raw.hasFish !== 'boolean') return false;
+  // unlocks optional (pre-v0.8 saves); if present, structural check only,
+  // entries are sanitized by normalizeUnlocks during normalization.
+  if (raw.unlocks !== undefined) {
+    if (!isPlainObject(raw.unlocks)) return false;
+    for (const npc of ['afu', 'mom'])
+      if (raw.unlocks[npc] !== undefined && !Array.isArray(raw.unlocks[npc])) return false;
+  }
   if (typeof raw.updatedAt !== 'string' || Number.isNaN(Date.parse(raw.updatedAt))) return false;
   return true;
 }
@@ -106,6 +117,7 @@ export function stateFromSave(save) {
     vocab: new Set(s.vocab),
     questDone: s.questDone,
     hasFish: s.hasFish,
+    unlocks: s.unlocks,
   };
 }
 

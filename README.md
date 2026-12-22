@@ -4,7 +4,7 @@ Learn Japanese by fighting through Artheria. Immersion-first language
 learning module: comprehensible input (i+1) + output + feedback + spaced
 repetition, disguised as an RPG.
 
-**Current version: v0.7.0** — vertical slice. HD-2D tavern room (Three.js,
+**Current version: v0.8.0** — vertical slice. HD-2D tavern room (Three.js,
 responsive mouse + touch) with a haunted talking training dummy.
 
 - Explore the tavern (WASD / arrows / touch stick), talk to the dummy (E).
@@ -16,6 +16,7 @@ responsive mouse + touch) with a haunted talking training dummy.
 - Wrong = bonk + slower repeat with gloss. No softlock.
 - Scaffold fades with mastery: kanji + kana + romaji → kanji + kana → kanji.
 - Notebook tracks words and mastery. Progress persists in localStorage (save format v1); Reset progress button clears it.
+- Af-chan (casual) and her mom (respectful) unlock special scenes at meter 25/50/75/100. Register 練習 button (both meters 8+) drills the same meaning in casual vs respectful form.
 
 Run: serve this folder statically, e.g. `python3 -m http.server 8000`,
 then open http://localhost:8000

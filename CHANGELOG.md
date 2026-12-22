@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.0
+- Threshold unlock scenes: one-time special dialogue per NPC at affection/approval 25/50/75/100 (8 scenes, Japanese + gloss, unvalidated). Persisted in save format v1 additively (unlocks:{afu,mom}); pre-v0.8 saves default empty and scenes play on next talk. Meter labels show next threshold.
+- Paired register scenes: 4 pairs (thanks, sorry to intrude, delicious, see you tomorrow) teaching same meaning casual (Af-chan) vs respectful (mom), via Register 練習 HUD button once both meters reach 8. Correct register +2 to respective meter, register bonk -2, feedback explains the difference. Core logic in core/scenes.js, content in content/ja-tavern.json + embedded fallback.
+
 ## v0.7.0
 - Persistence: core/save.js save format v1 (mastery, meters, vocab, quest flags, updatedAt) with validation, migration stub, localStorage adapter + in-memory fallback. Autosave debounced 500ms on state change, restore on load, Reset progress button with confirm. Tests: tests/save.test.mjs.
 

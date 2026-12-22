@@ -301,6 +301,80 @@
           "Me too, it was fun",
           "私も楽しかったです"
         ]
+      ],
+      "unlocks": [
+        {
+          "threshold": 25,
+          "title": "もっと近くに",
+          "lines": [
+            [
+              "ねえ、もっと近くに座って？",
+              "Hey, sit closer?"
+            ],
+            [
+              "今日は一緒にいられてうれしい",
+              "I am happy we can be together today"
+            ],
+            [
+              "また明日も来てね",
+              "Come again tomorrow, okay?"
+            ]
+          ]
+        },
+        {
+          "threshold": 50,
+          "title": "一緒に料理",
+          "lines": [
+            [
+              "今度、一緒に料理しよう",
+              "Next time, let us cook together"
+            ],
+            [
+              "私の好きな歌、聞いてくれる？",
+              "Will you listen to my favorite song?"
+            ],
+            [
+              "あなたといると楽しい",
+              "Being with you is fun"
+            ]
+          ]
+        },
+        {
+          "threshold": 75,
+          "title": "日本へ行こう",
+          "lines": [
+            [
+              "いつか一緒に日本へ行こう",
+              "Someday let us go to Japan together"
+            ],
+            [
+              "その時は私が案内するね",
+              "Then I will show you around"
+            ],
+            [
+              "約束だよ",
+              "It is a promise"
+            ]
+          ]
+        },
+        {
+          "threshold": 100,
+          "title": "大好き",
+          "lines": [
+            [
+              "ずっと一緒にいたい",
+              "I want to be with you always"
+            ],
+            [
+              "大好きだよ",
+              "I love you"
+            ],
+            [
+              "これからもよろしくね",
+              "Please keep taking care of me / here is to us"
+            ]
+          ]
+        }
       ]
     },
     "mom": {
@@ -424,6 +498,80 @@
           "Thank you for having me (leaving)",
           "じゃあね、ありがとう"
         ]
+      ],
+      "unlocks": [
+        {
+          "threshold": 25,
+          "title": "お茶をどうぞ",
+          "lines": [
+            [
+              "お茶をどうぞ。ゆっくりしてね",
+              "Here is some tea. Please relax"
+            ],
+            [
+              "いつも丁寧で、感心するわ",
+              "You are always so polite, I am impressed"
+            ],
+            [
+              "またいつでも来てください",
+              "Please come again any time"
+            ]
+          ]
+        },
+        {
+          "threshold": 50,
+          "title": "レシピを教える",
+          "lines": [
+            [
+              "今日は私のレシピを教えますね",
+              "Today I will teach you my recipe"
+            ],
+            [
+              "味見してみてください",
+              "Please have a taste"
+            ],
+            [
+              "上手にできましたね",
+              "You did it well"
+            ]
+          ]
+        },
+        {
+          "threshold": 75,
+          "title": "家族の写真",
+          "lines": [
+            [
+              "これは家族の写真です",
+              "This is a photo of our family"
+            ],
+            [
+              "あなたも家族みたいなものよ",
+              "You are like family to us now"
+            ],
+            [
+              "困ったときは頼ってください",
+              "Please rely on us when you are in trouble"
+            ]
+          ]
+        },
+        {
+          "threshold": 100,
+          "title": "家族へようこそ",
+          "lines": [
+            [
+              "よくここまで頑張りましたね",
+              "You have worked hard to get this far"
+            ],
+            [
+              "娘をよろしくお願いします",
+              "Please take good care of my daughter"
+            ],
+            [
+              "家族へようこそ",
+              "Welcome to the family"
+            ]
+          ]
+        }
       ]
     }
   },
@@ -468,5 +616,83 @@
       "かね",
       "money"
     ]
+  ],
+  "registerPairs": [
+    {
+      "id": "thanks",
+      "meaning": "Thank you",
+      "casual": {
+        "line": "はい、プレゼント！",
+        "sub": "Here, a present for you!",
+        "correct": "ありがとう！",
+        "gloss": "Thanks!",
+        "bonk": "ありがとうございます"
+      },
+      "respectful": {
+        "line": "どうぞ、お茶です。",
+        "sub": "Here, some tea for you.",
+        "correct": "ありがとうございます",
+        "gloss": "Thank you very much",
+        "bonk": "ありがとう！"
+      },
+      "note": "ありがとう is casual. Adding ございます makes it polite: ありがとうございます. Polite to mom, stiff to Af-chan."
+    },
+    {
+      "id": "intrude",
+      "meaning": "Sorry to intrude (entering)",
+      "casual": {
+        "line": "入っていいよ！",
+        "sub": "You can come in!",
+        "correct": "じゃましまーす",
+        "gloss": "Coming in! (playful)",
+        "bonk": "お邪魔します"
+      },
+      "respectful": {
+        "line": "いらっしゃい。どうぞ入って。",
+        "sub": "Welcome. Please come in.",
+        "correct": "お邪魔します",
+        "gloss": "Sorry to intrude",
+        "bonk": "じゃましまーす"
+      },
+      "note": "お邪魔します is the polite set phrase for entering someone's home. じゃましまーす is the playful casual version for close people."
+    },
+    {
+      "id": "delicious",
+      "meaning": "It is delicious",
+      "casual": {
+        "line": "食べてみて！",
+        "sub": "Try eating it!",
+        "correct": "おいしい！",
+        "gloss": "Delicious!",
+        "bonk": "とても美味しいです"
+      },
+      "respectful": {
+        "line": "どうぞ、食べてください。",
+        "sub": "Please, have some.",
+        "correct": "とても美味しいです",
+        "gloss": "It is very delicious",
+        "bonk": "おいしい！"
+      },
+      "note": "おいしい is plain form. Adding です (美味しいです) makes it polite. とても = very, extra praise for mom's cooking."
+    },
+    {
+      "id": "tomorrow",
+      "meaning": "See you tomorrow",
+      "casual": {
+        "line": "もう帰るの？",
+        "sub": "You are leaving already?",
+        "correct": "また明日ね",
+        "gloss": "See you tomorrow",
+        "bonk": "明日またお邪魔します"
+      },
+      "respectful": {
+        "line": "気をつけて帰ってね。",
+        "sub": "Get home safely.",
+        "correct": "明日またお邪魔します",
+        "gloss": "I will visit again tomorrow",
+        "bonk": "また明日ね"
+      },
+      "note": "また明日ね is casual, ね softens it. To mom, 明日またお邪魔します frames tomorrow's visit politely as intruding again."
+    }
   ]
 }
