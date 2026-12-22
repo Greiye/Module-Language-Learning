@@ -56,3 +56,7 @@ first. Pre-generated character TTS after validation.
 v0.2.1 live on GitHub Pages. Michael playtested 2026-12-20: "Feels
 fresh." Scoring fairness and TTS still unreported. Next slice v0.3.0
 Af-chan + mom dialogue.
+
+## Direction (2026-12-21)
+- This game will never be multiplayer.
+- Mechanics may transfer to another game for the language capability — keep language core separable (core/adapters/demo), capture/sharing stays local, no server dependency.
