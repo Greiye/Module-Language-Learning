@@ -4,7 +4,7 @@ Learn Japanese by fighting through Artheria. Immersion-first language
 learning module: comprehensible input (i+1) + output + feedback + spaced
 repetition, disguised as an RPG.
 
-**Current version: v0.8.0** — vertical slice. HD-2D tavern room (Three.js,
+**Current version: v0.9.0** — song-lyrics bard by the fireplace: listen, guess the meaning, fill the cloze word (さくら さくら / 故郷， public domain; personal packs documented in docs/SONGS.md, never committed). — vertical slice. HD-2D tavern room (Three.js,
 responsive mouse + touch) with a haunted talking training dummy.
 
 - Explore the tavern (WASD / arrows / touch stick), talk to the dummy (E).

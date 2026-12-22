@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.9.0
+- Song-lyrics bard mode: bard NPC by the fireplace (canvas sprite, lute). Two public-domain songs (さくら さくら Sakura Sakura, 故郷 Furusato), 4 lines each in content/ja-tavern.json songs[] + embedded fallback. Per line: TTS at slow rate -> guess meaning (4 choices) -> cloze missing word (4 choices) -> reveal with gloss; cloze word enters vocab, correct cloze earns mastery. Score per song, replay allowed. Core logic in core/songs.js, tests in tests/songs.test.mjs. Personal song pack format + copyright rules in docs/SONGS.md (local user-supplied JSON, never committed). Lyrics unvalidated.
+
 ## v0.8.0
 - Threshold unlock scenes: one-time special dialogue per NPC at affection/approval 25/50/75/100 (8 scenes, Japanese + gloss, unvalidated). Persisted in save format v1 additively (unlocks:{afu,mom}); pre-v0.8 saves default empty and scenes play on next talk. Meter labels show next threshold.
 - Paired register scenes: 4 pairs (thanks, sorry to intrude, delicious, see you tomorrow) teaching same meaning casual (Af-chan) vs respectful (mom), via Register 練習 HUD button once both meters reach 8. Correct register +2 to respective meter, register bonk -2, feedback explains the difference. Core logic in core/scenes.js, content in content/ja-tavern.json + embedded fallback.

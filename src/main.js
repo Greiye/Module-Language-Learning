@@ -5,14 +5,17 @@ import { DIRECTIONS as CORE_DIRECTIONS, STROKES, VOCAB as CORE_VOCAB,
   dodgeWindowMs, buildChoices, applyMeter, loadContentPack, npcsFromPack, DEFAULT_PACK,
   defaultStorage, stateFromSave, createAutosaver, pendingUnlock, nextThreshold,
   markUnlocked, unlockScene, registerUnlocked, createPairSession, buildPairChoices,
-  answerPair, applyPairMeter, REGISTER_MIN }
+  answerPair, applyPairMeter, REGISTER_MIN, SONGS, createSongSession,
+  buildGuessChoices, buildClozeChoices, answerGuess, answerCloze,
+  nextSongLine, clozeText, songWords }
   from '../core/index.js';
 let DIRECTIONS=CORE_DIRECTIONS;
 let VOCAB=CORE_VOCAB;
 let npcs=npcsFromPack(DEFAULT_PACK);
 let registerPairs=DEFAULT_PACK.registerPairs??[];
+let songs=SONGS;
 loadContentPack().then(pack=>{ DIRECTIONS=pack.directions; VOCAB=pack.vocab; npcs=npcsFromPack(pack);
-  registerPairs=pack.registerPairs??registerPairs; });
+  registerPairs=pack.registerPairs??registerPairs; songs=pack.songs??songs; });
 
 // v0.5.0 generated art assets. v0.4.0 room build-outs. v0.3.2 recorder. v0.3.0 Af-chan + mom. v0.2.0 kanji drawing + animations 2-7. v0.1.0 vertical slice: HD-2D tavern room + talking training dummy.
 // Dodge QTE = comprehension. Riposte = production (reply > translate).
@@ -20,7 +23,7 @@ const state = {
   mode:'explore', playerHp:100, dummyHp:100,
   mastery:createMastery(DIRECTIONS.map(d=>d.id)),
   affection:0, approval:0, vocab:new Set(), questDone:false, hasFish:false,
-  unlocks:{afu:[],mom:[]}, pairSession:null, registerIdx:0,
+  unlocks:{afu:[],mom:[]}, pairSession:null, registerIdx:0, songSession:null,
   seen:new Set(), current:null, deadline:0, windowMs:0, phase:null, busy:false,
 };
 // v0.7.0 persistence: restore progress, autosave (debounced) on change.
@@ -178,6 +181,17 @@ const momSprite=texSprite('assets/characters/mom/south.png',1.9,.393);
 momSprite.position.set(5.6,1.05,-4.2);
 const innkeeperSprite=texSprite('assets/characters/innkeeper/south.png',2.0,.427);
 innkeeperSprite.position.set(4.2,1.05,-4.9);
+const bardSprite=sprite((g,w,h)=>{
+  g.fillStyle='#5b3a6e'; g.beginPath(); g.moveTo(w*.5,h*.36); g.lineTo(w*.8,h*.97); g.lineTo(w*.2,h*.97); g.fill();
+  g.fillStyle='#e8b98a'; g.beginPath(); g.arc(w*.5,h*.25,w*.16,0,7); g.fill();
+  g.fillStyle='#3a2a4a'; g.beginPath(); g.ellipse(w*.5,h*.15,w*.3,h*.055,0,0,7); g.fill();
+  g.beginPath(); g.moveTo(w*.5,h*.02); g.lineTo(w*.68,h*.15); g.lineTo(w*.32,h*.15); g.fill();
+  g.fillStyle='#c98a3f'; g.beginPath(); g.ellipse(w*.63,h*.62,w*.2,h*.17,-.6,0,7); g.fill();
+  g.strokeStyle='#7a4f28'; g.lineWidth=10; g.beginPath(); g.moveTo(w*.72,h*.52); g.lineTo(w*.94,h*.3); g.stroke();
+  g.fillStyle='#241812'; g.beginPath(); g.arc(w*.63,h*.62,w*.055,0,7); g.fill();
+  g.fillStyle='#f2d38a'; g.font='bold 30px sans-serif'; g.fillText('♪',w*.08,h*.3); g.fillText('♫',w*.82,h*.2);
+},256,320,1.45);
+bardSprite.position.set(-4.1,1.05,-4.5);
 const catSprite=texSprite('assets/characters/cat/south.png',.85,.565);
 catSprite.position.set(-5.6,.55,3.6);
 box(.18,1.7,1.5,0x8a6a3f,-6.7,1.25,-3);
@@ -233,7 +247,7 @@ $('resetBtn').addEventListener('click',()=>{
   state.mastery=createMastery(DIRECTIONS.map(d=>d.id));
   state.affection=0; state.approval=0; state.vocab=new Set();
   state.questDone=false; state.hasFish=false; state.seen=new Set();
-  state.unlocks={afu:[],mom:[]}; state.pairSession=null;
+  state.unlocks={afu:[],mom:[]}; state.pairSession=null; state.songSession=null;
   state.npcIdx={afu:0,mom:0};
   setMeters(); $('notebook').classList.add('hidden');
 });
@@ -295,6 +309,7 @@ function interact(){
   if(state.mode!=='explore'||state.busy) return;
   if(player.position.distanceTo(afuSprite.position)<2.4) return talkNpc('afu');
   if(player.position.distanceTo(momSprite.position)<2.4) return talkNpc('mom');
+  if(player.position.distanceTo(bardSprite.position)<2.4) return talkBard();
   const ex=nearestExaminable(); if(ex) return ex.run();
   if(!nearDummy()) return;
   state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars();
@@ -406,6 +421,7 @@ function showNotebook(){
     <span>${state.seen.has(d.id)?d.gloss:'??? — meet it in battle'}</span>
     <span>Mastery ${state.mastery[d.id]}</span></div>`).join('')
     +VOCAB.map(v=>`<div class="word"><b>${v[0]}</b><span>${v[1]}</span><span>${state.vocab.has(v[0])?v[2]:'??? — find it in the tavern'}</span></div>`).join('')
+    +songWords(songs).map(w=>`<div class="word"><b>${w.word}</b><span>${w.kana} · ${w.romaji}</span><span>${state.vocab.has(w.word)?w.gloss+' ♪':'??? — learn it from the bard'}</span><span>Mastery ${state.mastery['song:'+w.word]||0}</span></div>`).join('')
     +`<div class="word"><b>何と言いますか</b><span>nan to iimasu ka</span>
       <span>How do you say it? — これは日本語で何と言いますか？</span></div>`;
   $('notebook').classList.remove('hidden');
@@ -631,6 +647,88 @@ function finishRegisterPractice(){
 $('registerBtn').addEventListener('click',startRegisterPractice);
 
 
+
+// ---------- v0.9.0 song-lyrics bard ----------
+const BARD={pitch:1.1,rate:.7};
+function talkBard(){
+  state.npc='bard'; state.mode='talk'; state.phase='songPick';
+  $('speaker').textContent='吟遊詩人 Bard ♪';
+  say('歌を聞くかい？','Want to hear a song? Listen, guess the meaning, fill the missing word. Lyrics unvalidated.');
+  speakAs('歌を聞くかい？',BARD);
+  tween(600,k=>{bardSprite.rotation.z=Math.sin(k*Math.PI*3)*.07;},()=>bardSprite.rotation.z=0);
+  choices([...songs.map(song=>({label:`♪ ${song.title} ${song.romaji}`,
+      fn:()=>startSong(song)})),
+    {label:'酒場へ Back',fn:closeTalk}]);
+}
+function startSong(song){
+  state.songSession=createSongSession(song,songs);
+  say(`♪ ${song.title}`,`${song.romaji} · ${song.origin} · ${song.lines.length} lines`);
+  choices([{label:'はじめる Start',fn:nextSongGuess},{label:'やめる Back',fn:talkBard}]);
+}
+function singLine(line){ speakAs(line.japanese,{pitch:BARD.pitch,rate:.55}); }
+function nextSongGuess(){
+  const built=buildGuessChoices(state.songSession);
+  if(!built) return finishSong();
+  state.phase='songGuess';
+  const {line}=built, n=state.songSession.index+1, total=state.songSession.song.lines.length;
+  $('speaker').textContent=`♪ ${state.songSession.song.title} ${n}/${total}`;
+  say(line.japanese,`${line.kana} · ${line.romaji} · What does it mean?`);
+  singLine(line);
+  burst(bardSprite.position.clone().add(new THREE.Vector3(0,.9,0)),0xf2d38a,12);
+  choices([...built.choices.map(c=>({label:c.label,fn:()=>answerSongGuess(c.kind)})),
+    {label:'♪ もう一度 Hear again',fn:()=>singLine(line)}]);
+}
+function answerSongGuess(kind){
+  if(state.phase!=='songGuess') return;
+  const r=answerGuess(state.songSession,kind);
+  if(!r) return;
+  state.phase='songGuessFeedback';
+  say(r.correct?'正解！':'ちがう…',`"${r.line.japanese}" = ${r.gloss}`);
+  speakAs(r.correct?'正解！':'違う',BARD);
+  choices([{label:'つづける Continue',fn:nextSongCloze},{label:'酒場へ Back',fn:closeTalk}]);
+}
+function nextSongCloze(){
+  const built=buildClozeChoices(state.songSession);
+  if(!built) return finishSong();
+  state.phase='songCloze';
+  say(clozeText(built.line),
+    `${built.line.romaji} · Fill the missing word · "${built.line.gloss}"`);
+  choices([...built.choices.map(c=>({label:c.label,fn:()=>answerSongCloze(c.kind)})),
+    {label:'♪ もう一度 Hear again',fn:()=>singLine(built.line)}]);
+}
+function answerSongCloze(kind){
+  if(state.phase!=='songCloze') return;
+  const r=answerCloze(state.songSession,kind);
+  if(!r) return;
+  state.phase='songReveal';
+  // Word enters vocab/mastery on reveal either way; correct earns point.
+  const isNew=!state.vocab.has(r.word.word);
+  state.vocab.add(r.word.word);
+  if(r.correct) recordSuccess(state.mastery,'song:'+r.word.word);
+  scheduleSave();
+  say(r.line.japanese,
+    `${r.correct?'正解！':'答えは「'+r.word.surface+'」'} · ${r.word.word} (${r.word.kana} · ${r.word.romaji}) = ${r.word.gloss}`+
+    `${isNew?' · added to notebook':''} · score ${r.score.points}/${r.score.max}`);
+  singLine(r.line);
+  burst(bardSprite.position.clone().add(new THREE.Vector3(0,.9,0)),
+    r.correct?0xf2d38a:0x9a8a7a,16);
+  choices([{label:'つづける Continue',fn:()=>{
+      const adv=nextSongLine(state.songSession);
+      if(!adv||adv.done) finishSong(); else nextSongGuess(); }},
+    {label:'酒場へ Back',fn:closeTalk}]);
+}
+function finishSong(){
+  const s=state.songSession; state.phase=null;
+  const score=s?{points:s.results.reduce((n,r)=>n+(r.guess?1:0)+(r.cloze?1:0),0),
+    max:s.song.lines.length*2}:{points:0,max:0};
+  const title=s?s.song.title:'';
+  state.songSession=null;
+  $('speaker').textContent='吟遊詩人 Bard ♪';
+  say('いい歌だったね。',`"${title}" done: ${score.points}/${score.max}. Cloze words are in your notebook. Replay any time.`);
+  speakAs('いい歌だったね',BARD);
+  choices([{label:'もう一曲 Another song',fn:talkBard},{label:'酒場へ Back',fn:closeTalk}]);
+}
+
 // ---------- v0.4.0 room build-outs ----------
 const examinables=[
  {id:'board',pos:new THREE.Vector3(-6.4,1.2,-3),label:'掲示板を読む Read notice board',
@@ -700,7 +798,7 @@ const examinables=[
     choices([{label:'酒場へ Back',fn:closeTalk}]); }},
 ];
 function closeTalk(){ state.mode='explore'; state.phase=null; state.npc=null; state.busy=false;
-  state.pairSession=null;
+  state.pairSession=null; state.songSession=null;
   $('drawPanel').classList.add('hidden');
   $('speaker').textContent='案山子 (かかし)'; $('dialogue').classList.add('hidden'); }
 function nearestExaminable(){
@@ -713,7 +811,7 @@ function nearestExaminable(){
 // Furniture collision (explore only): circle colliders, player radius .3.
 // Round tables r1.05, low table, barrels r.48; counter is an AABB.
 const COLLIDERS=[[-4.4,-1.5,1.05],[4.6,.8,1.05],[-4.8,2.8,1.05],[-4.4,1.8,.85],
-  [6,-3.4,.48],[5.2,-3.6,.48],[-6.2,3.8,.48],[6.1,-4.6,.5],[5.2,-4.8,.45]];
+  [6,-3.4,.48],[5.2,-3.6,.48],[-6.2,3.8,.48],[6.1,-4.6,.5],[5.2,-4.8,.45],[-4.1,-4.5,.45]];
 function resolveCollisions(){
   for(const [cx,cz,r] of COLLIDERS){
     const dx=player.position.x-cx, dz=player.position.z-cz, min=r+.3;
@@ -750,6 +848,8 @@ function tick(){
   momSprite.lookAt(camera.position.x,momSprite.position.y,camera.position.z);
   innkeeperSprite.lookAt(camera.position.x,innkeeperSprite.position.y,camera.position.z);
   catSprite.lookAt(camera.position.x,catSprite.position.y,camera.position.z);
+  bardSprite.lookAt(camera.position.x,bardSprite.position.y,camera.position.z);
+  bardSprite.rotation.z=Math.sin(t*1.8)*.04;
   catSprite.rotation.z=Math.sin(t*2.2)*.05;
   facePlayer(afuSprite,'af-chan'); facePlayer(momSprite,'mom');
   facePlayer(innkeeperSprite,'innkeeper'); facePlayer(catSprite,'cat'); facePlayer(dummy,'dummy');
@@ -764,6 +864,7 @@ function tick(){
     player.position.y=1.05+(len>.1?Math.abs(Math.sin(t*9))*.07:0);
     const nearWho=player.position.distanceTo(afuSprite.position)<2.4?'Af-chan と話す':
       player.position.distanceTo(momSprite.position)<2.4?'お母さんと話す':
+      player.position.distanceTo(bardSprite.position)<2.4?'Bard と話す ♪':
       nearestExaminable()?nearestExaminable().label:nearDummy()?'案山子と話す Talk to the dummy':null;
     $('prompt').textContent=nearWho?`E / Tap — ${nearWho}`:'';
     $('prompt').classList.toggle('hidden',!nearWho);
@@ -772,7 +873,7 @@ function tick(){
   }else if(state.mode==='talk'&&state.npc){
     $('prompt').classList.add('hidden');
     // Dialogue camera: frame the speaker, player over shoulder.
-    const sp=state.npc==='afu'?afuSprite:momSprite;
+    const sp={afu:afuSprite,mom:momSprite,bard:bardSprite}[state.npc]??afuSprite;
     const mid=sp.position.clone().add(player.position).multiplyScalar(.5);
     camera.position.lerp(new THREE.Vector3(mid.x,2.6,mid.z+5.6),.08);
     camera.lookAt(sp.position.x,1.25,sp.position.z);
