@@ -77,6 +77,8 @@ function speak(text, rate=.85){
 const canvas=$('game');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const maxAniso=renderer.capabilities.getMaxAnisotropy();
 renderer.shadowMap.enabled=true;
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x1a120c);
@@ -117,7 +119,7 @@ flame.position.set(-5.7,.75,-5.05); scene.add(flame);
 function sprite(draw,w=256,h=320,scale=1.7){
   const c=document.createElement('canvas'); c.width=w; c.height=h;
   draw(c.getContext('2d'),w,h);
-  const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+  const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=maxAniso;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(scale,scale*h/w),
     new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
   m.castShadow=true; scene.add(m); return m;
@@ -126,7 +128,7 @@ const texLoader=new THREE.TextureLoader();
 function texSprite(path,scale=1.7,aspect=.62){
   const tex=texLoader.load(path); tex.colorSpace=THREE.SRGBColorSpace; tex.magFilter=THREE.NearestFilter; tex.minFilter=THREE.NearestFilter; tex.generateMipmaps=false;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(scale*aspect,scale),
-    new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,alphaTest:.08}));
+    new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,alphaTest:.5}));
   m.userData.baseAspect=aspect;
   scene.add(m); return m;
 }
@@ -166,6 +168,7 @@ function faceMove(dx,dz){
 // tile textures: tatami floor overlay, capiz + shoji wall panels
 function tilePlane(path,w,h,x,y,z,ry=0,rx=0,repX=1,repY=1){
   const t=texLoader.load(path); t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=maxAniso; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true;
   t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(repX,repY);
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.9}));
   m.position.set(x,y,z); m.rotation.y=ry; m.rotation.x=rx; scene.add(m); return m;
@@ -199,7 +202,7 @@ const lpBilao=LP.bilao(); lpBilao.position.set(-4.4,.62,1.8); scene.add(lpBilao)
 const lpManeki=LP.manekiNeko(); lpManeki.position.set(2.6,1.24,-5.1); lpManeki.scale.setScalar(.62); scene.add(lpManeki);
 const lpFloor=LP.tatamiFloor(); lpFloor.position.y=.02; scene.add(lpFloor);
 // backdrop plate + tatami floor texture
-const plateTex=texLoader.load('assets/scene/tavern-plate.jpg'); plateTex.colorSpace=THREE.SRGBColorSpace;
+const plateTex=texLoader.load('assets/scene/tavern-plate.jpg'); plateTex.colorSpace=THREE.SRGBColorSpace; plateTex.anisotropy=maxAniso; plateTex.magFilter=THREE.LinearFilter; plateTex.minFilter=THREE.LinearMipmapLinearFilter;
 const plate=new THREE.Mesh(new THREE.PlaneGeometry(14,7.84),
   new THREE.MeshBasicMaterial({map:plateTex}));
 plate.position.set(0,3.92,-6.05); scene.add(plate);

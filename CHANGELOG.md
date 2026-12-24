@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.1
+- Art cleanup: character/prop PNGs defringed (white-matte unmultiply, alpha binarized to hard pixel edges, near-white silhouette fringe eroded 1px; 57,811 semi-transparent edge pixels -> 0 across 68 files). Sprite alphaTest .08 -> .5 so any remaining fringe is discarded at render.
+- Better textures: renderer sRGB output explicit; tiles/backdrop/canvas sprites get max anisotropy + trilinear mipmaps (painterly surfaces stay sharp at grazing angles); pixel sprites keep Nearest/no-mipmap per v0.5.1 decision.
+
 ## v1.1.0
 - Adapted free resources (see ATTRIBUTION.md; CC BY-SA data in data/, separate from code):
   - OpenJLPT N5+N4 (CC BY-SA 4.0): 1,304 vocab / 253 kanji / 179 grammar, trimmed to ~420KB. Notebook dictionary search (word/reading/romaji/English, example sentences) + N4 town-preview word pool. Core: core/dictionary.js.
