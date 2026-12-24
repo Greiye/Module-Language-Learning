@@ -2,6 +2,7 @@
 // core owns shape, validation, migration. No DOM, no Three.js.
 import { clamp } from './mastery.js';
 import { normalizeUnlocks } from './scenes.js';
+import { normalizeCards } from './fsrs.js';
 
 export const SAVE_FORMAT_VERSION = 1;
 export const SAVE_KEY = 'module-language-learning.save.v1';
@@ -19,6 +20,7 @@ export function emptySave(now = Date.now()) {
     hasFish: false,
     unlocks: { afu: [], mom: [] },
     cellarCleared: false,
+    cards: {},
     updatedAt: new Date(now).toISOString(),
   };
 }
@@ -50,6 +52,8 @@ export function createSave(state = {}, now = Date.now()) {
     unlocks: normalizeUnlocks(src.unlocks),
     // Additive v1 field (v1.0.0): old saves lack it, default false.
     cellarCleared: src.cellarCleared === true,
+    // Additive v1 field (v1.1.0): FSRS review cards; old saves default {}.
+    cards: normalizeCards(src.cards),
     updatedAt: new Date(now).toISOString(),
   };
 }
@@ -90,6 +94,8 @@ export function validateSave(raw) {
   }
   // cellarCleared optional (pre-v1.0 saves); boolean when present.
   if (raw.cellarCleared !== undefined && typeof raw.cellarCleared !== 'boolean') return false;
+  // cards optional (pre-v1.1 saves); object when present, entries sanitized.
+  if (raw.cards !== undefined && !isPlainObject(raw.cards)) return false;
   if (typeof raw.updatedAt !== 'string' || Number.isNaN(Date.parse(raw.updatedAt))) return false;
   return true;
 }
@@ -124,6 +130,7 @@ export function stateFromSave(save) {
     hasFish: s.hasFish,
     unlocks: s.unlocks,
     cellarCleared: s.cellarCleared,
+    cards: s.cards ?? {},
   };
 }
 

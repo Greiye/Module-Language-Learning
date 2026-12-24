@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Tavern Dummy — Module Language Learning v1.0.2</title>
+<title>Tavern Dummy — Module Language Learning v1.1.0</title>
 <link rel="stylesheet" href="src/style.css">
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}
@@ -13,7 +13,7 @@
 <div id="app">
   <canvas id="game"></canvas>
   <div id="hud">
-    <div id="title">酒場の案山子 <span>Tavern Dummy · v1.0.2</span></div>
+    <div id="title">酒場の案山子 <span>Tavern Dummy · v1.1.0</span></div>
     <div id="bars">
       <div class="bar"><label>You</label><div class="track"><div id="playerHp"></div></div></div>
       <div class="bar"><label>案山子</label><div class="track"><div id="dummyHp"></div></div></div>
@@ -35,6 +35,12 @@
     <div id="subline"></div>
     <div id="timerWrap" class="hidden"><div id="timer"></div></div>
     <div id="choices"></div>
+    <div id="typedRow" class="hidden">
+      <input id="typedInput" type="text" autocomplete="off" autocapitalize="none"
+        placeholder="Type reply in romaji or kana… 例: ojamashimasu">
+      <span id="typedKana"></span>
+      <button id="typedBtn" type="button">答える Answer</button>
+    </div>
   </div>
   <div id="drawPanel" class="hidden">
     <div id="drawTitle">書け！ Draw the kanji</div>
@@ -44,6 +50,10 @@
   </div>
   <div id="notebook" class="hidden">
     <h2>Notebook 手帳</h2>
+    <div id="dueQueue"></div>
+    <input id="dictSearch" type="text" autocomplete="off"
+      placeholder="Dictionary 辞書 — search word / reading / romaji / English (N5+N4)">
+    <div id="dictResults"></div>
     <div id="words"></div>
     <button id="closeNotebook" type="button">Close</button>
   </div>
