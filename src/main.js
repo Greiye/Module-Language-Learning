@@ -12,7 +12,8 @@ import { DIRECTIONS as CORE_DIRECTIONS, VOCAB as CORE_VOCAB,
   createCellarRun, recordCellarRound, cellarReward,
   loadDictionary, EMPTY_DICTIONARY, loadStrokeSet, EMPTY_STROKES,
   strokesForDirection, scoreStrokes, recordReview, dueCards, nextDueAt,
-  Grade, toKana, checkTypedAnswer }
+  Grade, toKana, checkTypedAnswer,
+  idleOffset, feetCompensation, talkBounce, reactionLean }
   from '../core/index.js';
 let DIRECTIONS=CORE_DIRECTIONS;
 let VOCAB=CORE_VOCAB;
@@ -120,16 +121,23 @@ function sprite(draw,w=256,h=320,scale=1.7){
   const c=document.createElement('canvas'); c.width=w; c.height=h;
   draw(c.getContext('2d'),w,h);
   const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=maxAniso;
+  // Opaque alpha-cutout (not transparent): proper depth vs furniture,
+  // no transparent-sort pop/cut. alphaTest .5 discards AA fringe only.
   const m=new THREE.Mesh(new THREE.PlaneGeometry(scale,scale*h/w),
-    new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
-  m.castShadow=true; scene.add(m); return m;
+    new THREE.MeshBasicMaterial({map:tex,transparent:false,side:THREE.DoubleSide,alphaTest:.5}));
+  m.castShadow=true; m.renderOrder=10; m.frustumCulled=false;
+  m.userData.height=scale*h/w; scene.add(m); return m;
 }
 const texLoader=new THREE.TextureLoader();
-function texSprite(path,scale=1.7,aspect=.62){
+function texSprite(path,scale=1.7,aspect=.62,order=6){
   const tex=texLoader.load(path); tex.colorSpace=THREE.SRGBColorSpace; tex.magFilter=THREE.NearestFilter; tex.minFilter=THREE.NearestFilter; tex.generateMipmaps=false;
+  // Opaque alpha-cutout: cleaned PNGs are alpha-binarized, so alphaTest .5
+  // keeps the full silhouette; transparent:false gives correct depth
+  // against tables/counter/floor instead of sort-order clipping.
   const m=new THREE.Mesh(new THREE.PlaneGeometry(scale*aspect,scale),
-    new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,alphaTest:.5}));
-  m.userData.baseAspect=aspect;
+    new THREE.MeshBasicMaterial({map:tex,transparent:false,side:THREE.DoubleSide,alphaTest:.5}));
+  m.userData.baseAspect=aspect; m.userData.height=scale;
+  m.renderOrder=order; m.frustumCulled=false;
   scene.add(m); return m;
 }
 const DIRS=['south','southeast','east','northeast','north','northwest','west','southwest'];
@@ -195,7 +203,7 @@ const lpBarrel=LP.sakeBarrel(); lpBarrel.position.set(6.1,0,-4.6); scene.add(lpB
 const lpBarrel2=LP.sakeBarrel(); lpBarrel2.position.set(5.2,0,-4.8); lpBarrel2.scale.setScalar(.85); scene.add(lpBarrel2);
 const lpTable=LP.lowTable(); lpTable.position.set(-4.4,0,1.8); scene.add(lpTable);
 const lpStool=LP.stool(); lpStool.position.set(3.2,0,-4.1); scene.add(lpStool);
-const lpStool2=LP.stool(); lpStool2.position.set(5.2,0,-4.1); scene.add(lpStool2);
+const lpStool2=LP.stool(); lpStool2.position.set(4.3,0,-4.05); scene.add(lpStool2);
 const lpFire=LP.fireplace(); lpFire.position.set(-5.7,0,-5.55); scene.add(lpFire);
 const lpBoard=LP.noticeBoard(); lpBoard.position.set(-6.68,1.7,-3); lpBoard.rotation.y=Math.PI/2; scene.add(lpBoard);
 const lpBilao=LP.bilao(); lpBilao.position.set(-4.4,.62,1.8); scene.add(lpBilao);
@@ -206,16 +214,21 @@ const plateTex=texLoader.load('assets/scene/tavern-plate.jpg'); plateTex.colorSp
 const plate=new THREE.Mesh(new THREE.PlaneGeometry(14,7.84),
   new THREE.MeshBasicMaterial({map:plateTex}));
 plate.position.set(0,3.92,-6.05); scene.add(plate);
-const player=texSprite('assets/characters/player/south.png',2.1,.322);
-player.position.set(0,1.05,3.4); player.userData.baseAspect=.322;
-const dummy=texSprite('assets/characters/dummy/south.png',2.2,.59);
-dummy.position.set(0,1.25,-3.6);
-const afuSprite=texSprite('assets/characters/af-chan/south.png',2.35,.289);
-afuSprite.position.set(-4.4,1.18,.35);
-const momSprite=texSprite('assets/characters/mom/south.png',1.9,.393);
-momSprite.position.set(5.6,1.05,-4.2);
-const innkeeperSprite=texSprite('assets/characters/innkeeper/south.png',2.0,.427);
-innkeeperSprite.position.set(4.2,1.05,-4.9);
+// Feet planted +.04m above tatami top (y=.02): bottoms at exactly 0 were
+// sliced by the floor planes. Positions clear of furniture (see below).
+const PLAYER_Y=1.09, DUMMY_Y=1.28; // dummy hovers .18, scarecrow on pole
+const player=texSprite('assets/characters/player/south.png',2.1,.322,10);
+player.position.set(0,PLAYER_Y,3.4); player.userData.baseAspect=.322;
+const dummy=texSprite('assets/characters/dummy/south.png',2.2,.59,10);
+dummy.position.set(0,DUMMY_Y,-3.6);
+const afuSprite=texSprite('assets/characters/af-chan/south.png',2.35,.289,10);
+afuSprite.position.set(-4.4,1.22,.35); // clear of round/low tables
+const momSprite=texSprite('assets/characters/mom/south.png',1.9,.393,10);
+momSprite.position.set(5.35,1.0,-4.2); // in front of counter, clear of stool/barrels
+const innkeeperSprite=texSprite('assets/characters/innkeeper/south.png',2.0,.427,10);
+// Was (4.2,-4.9): inside the counter box, lower half occluded. Now at the
+// west end of the bar, clear of the counter (x>=1.55), full body visible.
+innkeeperSprite.position.set(1.05,1.04,-4.85);
 const bardSprite=sprite((g,w,h)=>{
   const robe=g.createLinearGradient(0,h*.3,0,h);
   robe.addColorStop(0,'#6e4685'); robe.addColorStop(1,'#3d274e');
@@ -252,7 +265,7 @@ const bardSprite=sprite((g,w,h)=>{
   g.fillStyle='#f2d38a'; g.font='bold 34px sans-serif';
   g.fillText('♪',w*.06,h*.3); g.fillText('♫',w*.84,h*.2); g.fillText('♪',w*.1,h*.52);
 },320,400,1.6);
-bardSprite.position.set(-4.1,1.1,-4.5);
+bardSprite.position.set(-4.0,1.04,-4.35);
 // v1.0.0 patrons: canvas sprites, distinct colors/hats, seated at tables.
 function patronSprite({robe,hat,skin,hatKind,mug},scale=1.35){
   return sprite((g,w,h)=>{
@@ -285,12 +298,64 @@ const patronSprites={
   traveler:patronSprite({robe:'#3a6e5a',hat:'#c9b078',skin:'#e8b98a',hatKind:'travel'},1.55),
   regular:patronSprite({robe:'#5a5a6e',hat:'#4a4a55',skin:'#d9a878',hatKind:'cap',mug:true},1.3),
 };
-patronSprites.drunk.position.set(4.6,.92,-.35);
-patronSprites.traveler.position.set(5.9,1.05,1.7);
-patronSprites.regular.position.set(-3.55,.92,2.8);
-const catSprite=texSprite('assets/characters/cat/south.png',.85,.565);
-catSprite.position.set(-5.6,.55,3.6);
+// Patrons were seated behind tabletops (lower body cut by table discs);
+// now standing clear of tables, feet +.05.
+patronSprites.drunk.position.set(3.1,.86,-.2);
+patronSprites.traveler.position.set(5.95,1.02,2.9);
+patronSprites.regular.position.set(-3.3,.86,3.9);
+const catSprite=texSprite('assets/characters/cat/south.png',.85,.565,10);
+catSprite.position.set(-6.0,.47,1.9); // clear of round table + barrel
 box(.18,1.7,1.5,0x8a6a3f,-6.7,1.25,-3);
+
+// ---------- Idle breathing (v1.1.1) ----------
+// Every character breathes: scaleY 1.000-1.015, bob +/-.01m, sway ~.01rad,
+// period ~2.4s phase-offset per character (core/idle.js). Speaker's breath
+// damps while talk bounce carries motion; battle stance breathes faster/
+// deeper; dummy slower (hover). prefers-reduced-motion = still.
+// Offsets are cleared at tick start and re-applied after lookAt/movement,
+// so they compose with tweens instead of being overwritten by lookAt
+// (which previously erased every rotation.z reaction tween).
+const REDUCED_MOTION=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const IDLES=[];
+function registerIdle(mesh,opts={}){
+  mesh.userData.idle={height:mesh.userData.height??2,lastY:0,talkT0:-1e9,
+    talkAmp:.08,reactT0:-1e9,reactKind:null,actionScaleY:1,...opts};
+  IDLES.push(mesh); return mesh;
+}
+registerIdle(player,{period:2.4,phase:0});
+registerIdle(dummy,{period:3.8,phase:1.1,bobAmp:.025,breathAmp:.008,swayAmp:.008});
+registerIdle(afuSprite,{period:2.6,phase:1.3});
+registerIdle(momSprite,{period:2.8,phase:2.6});
+registerIdle(innkeeperSprite,{period:2.5,phase:.7});
+registerIdle(bardSprite,{period:2.2,phase:2.0,bobAmp:.016,swayAmp:.016});
+registerIdle(patronSprites.drunk,{period:2.3,phase:.4,swayAmp:.014});
+registerIdle(patronSprites.traveler,{period:2.7,phase:1.9});
+registerIdle(patronSprites.regular,{period:2.9,phase:3.1});
+registerIdle(catSprite,{period:1.8,phase:.9,bobAmp:.006,breathAmp:.01,swayAmp:.02});
+function triggerTalk(mesh,amp=.08){ if(mesh?.userData.idle){
+  mesh.userData.idle.talkT0=performance.now(); mesh.userData.idle.talkAmp=amp; } }
+function triggerReact(mesh,kind){ if(mesh?.userData.idle){
+  mesh.userData.idle.reactT0=performance.now(); mesh.userData.idle.reactKind=kind; } }
+function speakerMesh(){
+  return {afu:afuSprite,mom:momSprite,bard:bardSprite,innkeeper:innkeeperSprite,
+    cat:catSprite,...patronSprites}[state.npc]??null;
+}
+function clearIdleOffsets(){
+  for(const m of IDLES){ m.position.y-=m.userData.idle.lastY; m.userData.idle.lastY=0; }
+}
+function applyIdle(t){
+  const now=performance.now(), speaker=state.mode==='talk'?speakerMesh():null;
+  for(const m of IDLES){
+    const u=m.userData.idle;
+    const o=idleOffset(t,{...u,reduced:REDUCED_MOTION,talk:m===speaker,
+      battle:state.mode==='battle'&&(m===player||m===dummy)});
+    m.scale.y=u.actionScaleY*o.scaleY;
+    const talk=REDUCED_MOTION?0:talkBounce(now-u.talkT0,550,u.talkAmp);
+    u.lastY=o.yOffset+feetCompensation(o.scaleY,u.height)*u.actionScaleY+talk;
+    m.position.y+=u.lastY;
+    m.rotation.z=o.sway+reactionLean(u.reactKind,now-u.reactT0,REDUCED_MOTION);
+  }
+}
 const maneki=texSprite('assets/props/maneki-neko.png',.7,.767); maneki.position.set(2.6,1.65,-5.1);
 const parol=texSprite('assets/props/parol-lantern.png',1.1,.839); parol.position.set(-3,3.9,-2);
 const parol2=texSprite('assets/props/parol-lantern.png',.9,.839); parol2.position.set(3.4,4.0,-3.4);
@@ -450,9 +515,10 @@ function interact(){
   if(near.run) return near.run();
   state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars(); setPlayerDir(2);
   for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x*1.45,.95,tb.z),900);
-  moveTo(player,new THREE.Vector3(BATTLE_X,1.05,.6),600);
-  tween(900,k=>{ dummy.position.y=1.25+Math.sin(k*Math.PI)*.85; dummy.rotation.z=Math.sin(k*Math.PI*2)*.18; },
-    ()=>{dummy.rotation.z=0;});
+  moveTo(player,new THREE.Vector3(BATTLE_X,PLAYER_Y,.6),600);
+  triggerReact(dummy,'hop');
+  tween(900,k=>{ dummy.position.y=DUMMY_Y+Math.sin(k*Math.PI)*.85; },
+    ()=>{dummy.position.y=DUMMY_Y;});
   say('かかしだ。にほんごで たたかおう！','I am the scarecrow. Let us fight in Japanese! Dodge the direction I call.');
   speak('かかしだ。日本語で戦おう！');
   choices([{label:'はじめる Start',fn:()=>nextAttack()},
@@ -495,27 +561,29 @@ function answerDodge(key){
       else { say('よけた！',`Echo round ${state.cellarRun.clearedRounds}/${CELLAR_ROUNDS} cleared. Listen…`);
         speak('よけた！');
         setTimeout(()=>{if(state.mode!=='battle')return;
-          player.position.set(BATTLE_X,1.05,.6); nextAttack();},900); }
+          player.position.set(BATTLE_X,PLAYER_Y,.6); nextAttack();},900); }
       return;
     }
     const tx=BATTLE_X+(d.id==='left'?-1.2:d.id==='right'?1.2:0);
-    const ty=d.id==='up'?1.6:d.id==='down'?.62:1.05;
+    // down = crouch: y .95 with squash, feet stay above floor (was y .62,
+    // bottom -.43m, sliced by floor). up = hop clear of the ground.
+    const ty=d.id==='up'?1.72:d.id==='down'?.95:PLAYER_Y;
     const sx=player.position.x;
     tween(180,k=>{ player.position.x=sx+(tx-sx)*ease(k);
-      player.position.y=1.05+(ty-1.05)*ease(k)+Math.sin(k*Math.PI)*.22;
-      player.scale.y=1-Math.sin(k*Math.PI)*.12; },
-      ()=>{player.scale.y=1;});
+      player.position.y=PLAYER_Y+(ty-PLAYER_Y)*ease(k)+Math.sin(k*Math.PI)*.22;
+      player.userData.idle.actionScaleY=1-Math.sin(k*Math.PI)*.12; },
+      ()=>{player.userData.idle.actionScaleY=1;});
     say('よけた！ こんどは へんじだ。','You dodged! Now riposte: reply in Japanese for more damage, translate for less.');
     speak('よけた！');
     setTimeout(riposte,650);
   }else{
     fsrs('direction:'+d.id,'wrong');
     if(!state.cellarRun) state.playerHp-=12; setBars(); shake=.35; flash(player);
-    tween(200,k=>{ dummy.rotation.z=-Math.sin(k*Math.PI)*.5; },()=>dummy.rotation.z=0);
-    moveTo(player,new THREE.Vector3(player.position.x,1.05,player.position.z+.6),220);
+    triggerReact(dummy,'bonkArm');
+    moveTo(player,new THREE.Vector3(player.position.x,PLAYER_Y,player.position.z+.6),220);
     say(`ぼん！ ${d.kanji}は「${d.gloss}」だ。`,'Bonk! Listen again, slower.');
     speak(d.kana,.55);
-    setTimeout(()=>{if(state.mode!=='battle')return;player.position.y=1.05;nextAttack(d);},1300);
+    setTimeout(()=>{if(state.mode!=='battle')return;player.position.y=PLAYER_Y;nextAttack(d);},1300);
   }
 }
 function riposte(){
@@ -538,9 +606,9 @@ function hit(dmg,correct){
     state.dummyHp-=dmg; recordSuccess(state.mastery,d.id); fsrs('direction:'+d.id,'good'); scheduleSave();
     shake=dmg>=25?.5:.3; flash(dummy,0xffe08a);
     burst(dummy.position.clone().add(new THREE.Vector3(0,.3,0)));
-    tween(320,k=>{ dummy.rotation.z=Math.sin(k*Math.PI)*.34;
-      dummy.position.z=-3.6-Math.sin(k*Math.PI)*.35; },
-      ()=>{dummy.rotation.z=0;dummy.position.z=-3.6;});
+    triggerReact(dummy,'hit');
+    tween(320,k=>{ dummy.position.z=-3.6-Math.sin(k*Math.PI)*.35; },
+      ()=>{dummy.position.z=-3.6;});
     say(dmg>=25?'いい へんじだ！':'あたった！',`${d.kanji} ${d.kana} = ${d.gloss} · ${dmg} damage`);
     speak(d.reply);
   }else{
@@ -550,7 +618,7 @@ function hit(dmg,correct){
     speak(d.kana,.6);
   }
   setBars(); choices([]);
-  setTimeout(()=>{if(state.mode!=='battle')return;player.position.set(BATTLE_X,1.05,.6);nextAttack();},1250);
+  setTimeout(()=>{if(state.mode!=='battle')return;player.position.set(BATTLE_X,PLAYER_Y,.6);nextAttack();},1250);
 }
 function win(){
   state.phase=null; choices([]);
@@ -572,7 +640,7 @@ function endBattle(){
   $('dialogue').classList.add('hidden'); $('timerWrap').classList.add('hidden');
   $('drawPanel').classList.add('hidden');
   $('speaker').textContent='案山子 (かかし)';
-  player.position.set(0,1.05,1.2);
+  player.position.set(0,PLAYER_Y,1.2);
 }
 function cardLabel(id){
   if(id.startsWith('direction:')){ const d=DIRECTIONS.find(x=>x.id===id.slice(10));
@@ -775,9 +843,7 @@ function talkNpc(kind){
   say(line,`${sub} · Reply: "${gloss}" · phrases unvalidated`);
   speakAs(line,npc);
   const sprite=kind==='afu'?afuSprite:momSprite;
-  const baseY=sprite.position.y;
-  tween(500,k=>{sprite.position.y=baseY+Math.abs(Math.sin(k*Math.PI*3))*.09;},
-    ()=>sprite.position.y=baseY);
+  triggerTalk(sprite,.09);
   choices(built.choices.map(c=>({label:c.label,fn:()=>answerNpc(c.kind)})));
   showTyped(built.correct,built.register,kind=>answerNpc(kind));
 }
@@ -791,10 +857,10 @@ function answerNpc(kind){
     state[npc.meter]=applyMeter(state[npc.meter],'good');
     burst(sprite.position.clone().add(new THREE.Vector3(0,.7,0)),
       state.npc==='afu'?0xff8fb3:0xc5e08a,16);
-    tween(600,k=>{sprite.rotation.z=Math.sin(k*Math.PI)*.12;},()=>sprite.rotation.z=0);
+    triggerReact(sprite,'good');
   }else if(kind==='bonk'){
     state[npc.meter]=applyMeter(state[npc.meter],'bonk');
-    tween(600,k=>{sprite.rotation.z=Math.sin(k*Math.PI*4)*.09;},()=>sprite.rotation.z=0);
+    triggerReact(sprite,'bonk');
   }
   setMeters(); scheduleSave();
   const [line,sub,correct,gloss]=npc.data[state.npcIdx[state.npc]%npc.data.length];
@@ -860,7 +926,7 @@ function answerPairStep(kind){
   if(kind==='good') burst(sprite.position.clone().add(new THREE.Vector3(0,.7,0)),
     r.npc==='afu'?0xff8fb3:0xc5e08a,14);
   else if(kind==='bonk')
-    tween(600,k=>{sprite.rotation.z=Math.sin(k*Math.PI*4)*.09;},()=>sprite.rotation.z=0);
+    triggerReact(sprite,'bonk');
   say(npc[kind],
     `${kind==='good'?`+2 ${r.meter}`:kind==='bonk'?'Register bonk −2':'No gain'} · 「${r.correct}」= ${r.gloss} · ${r.note}`);
   speakAs(npc[kind],npc);
@@ -894,9 +960,8 @@ function talkPatron(id){
   $('speaker').textContent=`${patron.name} · ${patron.register}`;
   say(built.line,`${built.sub} · Reply: "${built.gloss}" · phrases unvalidated`);
   speakAs(built.line,patron);
-  const sp=patronSprites[id], baseY=sp.position.y;
-  tween(500,k=>{sp.position.y=baseY+Math.abs(Math.sin(k*Math.PI*3))*.07;},
-    ()=>sp.position.y=baseY);
+  const sp=patronSprites[id];
+  triggerTalk(sp,.07);
   choices(built.choices.map(c=>({label:c.label,fn:()=>answerPatron(c.kind)})));
   showTyped(built.correct,built.register,kind=>answerPatron(kind));
 }
@@ -914,7 +979,7 @@ function answerPatron(kind){
     burst(sp.position.clone().add(new THREE.Vector3(0,.7,0)),0xffd98a,14);
     note=`"${correct}" = ${gloss} · ${patron.word[0]} (${patron.word[1]}) = ${patron.word[2]}${isNew?' added to notebook':''}`;
   }else if(kind==='bonk'){
-    tween(600,k=>{sp.rotation.z=Math.sin(k*Math.PI*4)*.09;},()=>sp.rotation.z=0);
+    triggerReact(sp,'bonk');
     note=`Register bonk. Say: 「${correct}」(${patron.register})`;
   }else note=`No gain. Say: 「${correct}」= ${gloss}`;
   scheduleSave();
@@ -932,7 +997,7 @@ function talkBard(){
   $('speaker').textContent='吟遊詩人 Bard ♪';
   say('歌を聞くかい？','Want to hear a song? Listen, guess the meaning, fill the missing word. Lyrics unvalidated.');
   speakAs('歌を聞くかい？',BARD);
-  tween(600,k=>{bardSprite.rotation.z=Math.sin(k*Math.PI*3)*.07;},()=>bardSprite.rotation.z=0);
+  triggerReact(bardSprite,'sway3'); triggerTalk(bardSprite,.05);
   choices([...songs.map(song=>({label:`♪ ${song.title} ${song.romaji}`,
       fn:()=>startSong(song)})),
     {label:'酒場へ Back',fn:closeTalk}]);
@@ -1046,8 +1111,8 @@ const examinables=[
       {label:'Sake for sale, cheap',fn:()=>{say('ちがう…','Wrong reading. 探しています = looking for.');
         choices([{label:'酒場へ Back',fn:closeTalk}]);}},
     ])]); }},
- {id:'innkeeper',pos:new THREE.Vector3(4.2,1.05,-4.4),label:'店主と話す Talk to innkeeper',
-  run(){ state.mode='talk'; state.phase='inn'; $('speaker').textContent='店主';
+ {id:'innkeeper',pos:new THREE.Vector3(1.05,1.04,-4.3),label:'店主と話す Talk to innkeeper',
+  run(){ state.mode='talk'; state.phase='inn'; state.npc='innkeeper'; $('speaker').textContent='店主';
     say('いらっしゃい。何にしますか？','Welcome. What will you have? The menu is underspecified on purpose: ask a clarification question.');
     choices(shuffle([
       {label:'魚はありますか？ (Do you have fish?)',fn:()=>{state.vocab.add('魚');
@@ -1063,8 +1128,8 @@ const examinables=[
         say('今日は魚がおすすめです。','Fish today. 店 added to notebook.');
         choices([{label:'酒場へ Back',fn:closeTalk}]);}},
     ])); }},
- {id:'cat',pos:new THREE.Vector3(-5.6,.55,3.6),label:'猫と話す Talk to cat',
-  run(){ state.mode='talk'; state.phase='cat'; $('speaker').textContent='猫';
+ {id:'cat',pos:new THREE.Vector3(-6.0,.47,1.9),label:'猫と話す Talk to cat',
+  run(){ state.mode='talk'; state.phase='cat'; state.npc='cat'; $('speaker').textContent='猫';
     say('にゃあ…','The cat stares. It only responds to correct Japanese.');
     choices(shuffle([
       {label:'魚、どうぞ (Fish, here you go)',fn:()=>{
@@ -1113,7 +1178,7 @@ function enterCellar(){
   state.mode='battle'; state.playerHp=100; state.dummyHp=100; setBars(); setPlayerDir(2);
   setCellarTint(true);
   for(const tb of tables) moveTo(tb.top,new THREE.Vector3(tb.x*1.45,.95,tb.z),900);
-  moveTo(player,new THREE.Vector3(BATTLE_X,1.05,.6),600);
+  moveTo(player,new THREE.Vector3(BATTLE_X,PLAYER_Y,.6),600);
   $('speaker').textContent='地下室のこだま Cellar echo';
   say('こだまが呼ぶ…',`The echo calls directions in the dark. Dodge correctly ${CELLAR_ROUNDS} times to clear the cellar. Esc leaves.`);
   speak('地下へようこそ');
@@ -1136,8 +1201,9 @@ function closeTalk(){ state.mode='explore'; state.phase=null; state.npc=null; st
 // Furniture collision (explore only): circle colliders, player radius .3.
 // Round tables r1.05, low table, barrels r.48; counter is an AABB.
 const COLLIDERS=[[-4.4,-1.5,1.05],[4.6,.8,1.05],[-4.8,2.8,1.05],[-4.4,1.8,.85],
-  [6,-3.4,.48],[5.2,-3.6,.48],[-6.2,3.8,.48],[6.1,-4.6,.5],[5.2,-4.8,.45],[-4.1,-4.5,.45],
-  [4.6,-.35,.45],[5.9,1.7,.45],[-3.55,2.8,.45]];
+  [6,-3.4,.48],[5.2,-3.6,.48],[-6.2,3.8,.48],[6.1,-4.6,.5],[5.2,-4.8,.45],[-4.0,-4.35,.45],
+  [3.1,-.2,.45],[5.95,2.9,.45],[-3.3,3.9,.45],
+  [-4.4,.35,.4],[5.35,-4.2,.45],[1.05,-4.85,.45],[0,-3.6,.55],[-6.0,1.9,.3]];
 function resolveCollisions(){
   for(const [cx,cz,r] of COLLIDERS){
     const dx=player.position.x-cx, dz=player.position.z-cz, min=r+.3;
@@ -1155,10 +1221,10 @@ const clock=new THREE.Clock();
 function tick(){
   requestAnimationFrame(tick);
   const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime;
+  clearIdleOffsets(); // absolute Y logic below, idle re-applied at end
   flame.scale.y=1+Math.sin(t*11)*.18; fire.intensity=(state.cellarRun?16:55)+Math.sin(t*9)*10;
   lantern.position.x=Math.sin(t*.9)*.35; lantern.rotation.z=Math.sin(t*.9)*.2;
   dust.rotation.y=t*.015; dust.position.y=2+Math.sin(t*.4)*.15;
-  player.scale.y*=1; // breathing applied below in explore/battle base
   for(let i=tweens.length-1;i>=0;i--){ const tw=tweens[i];
     const k=clamp((performance.now()-tw.t0)/tw.dur,0,1); tw.fn(k);
     if(k>=1){ tweens.splice(i,1); tw.done&&tw.done(); } }
@@ -1167,7 +1233,6 @@ function tick(){
     pt.m.userData.v.y-=6*dt; pt.m.rotation.x+=dt*7;
     if(pt.life<=0){ scene.remove(pt.m); particles.splice(i,1); } }
   if(shake>0) shake=Math.max(0,shake-dt*1.6);
-  dummy.position.y=1.25+Math.sin(t*1.6)*.05;
   dummy.lookAt(camera.position.x,dummy.position.y,camera.position.z);
   player.lookAt(camera.position.x,player.position.y,camera.position.z);
   afuSprite.lookAt(camera.position.x,afuSprite.position.y,camera.position.z);
@@ -1175,11 +1240,8 @@ function tick(){
   innkeeperSprite.lookAt(camera.position.x,innkeeperSprite.position.y,camera.position.z);
   catSprite.lookAt(camera.position.x,catSprite.position.y,camera.position.z);
   bardSprite.lookAt(camera.position.x,bardSprite.position.y,camera.position.z);
-  for(const [id,sp] of Object.entries(patronSprites)){
+  for(const sp of Object.values(patronSprites))
     sp.lookAt(camera.position.x,sp.position.y,camera.position.z);
-    sp.rotation.z=Math.sin(t*1.4+id.length)*.03; }
-  bardSprite.rotation.z=Math.sin(t*1.8)*.04;
-  catSprite.rotation.z=Math.sin(t*2.2)*.05;
   facePlayer(afuSprite,'af-chan'); facePlayer(momSprite,'mom');
   facePlayer(innkeeperSprite,'innkeeper'); facePlayer(catSprite,'cat'); facePlayer(dummy,'dummy');
 
@@ -1191,31 +1253,33 @@ function tick(){
     player.position.x=clamp(player.position.x+dx*dt*4.2,-6.2,6.2);
     player.position.z=clamp(player.position.z+dz*dt*4.2,-4.6,5.2);
     resolveCollisions();
-    player.position.y=1.05+(len>.1?Math.abs(Math.sin(t*9))*.07:0);
+    player.position.y=PLAYER_Y+(len>.1?Math.abs(Math.sin(t*9))*.07:0);
     const near=nearestInteractable();
     const nearWho=near?near.label:null;
     $('prompt').textContent=nearWho?`E / Tap — ${nearWho}`:'';
     $('prompt').classList.toggle('hidden',!nearWho);
     camera.position.lerp(new THREE.Vector3(player.position.x*.55,5.6,player.position.z+8.2),.06);
     camera.lookAt(player.position.x*.7,1.1,player.position.z-2.4);
-  }else if(state.mode==='talk'&&state.npc){
+  }else if(state.mode==='talk'){
     $('prompt').classList.add('hidden');
-    // Dialogue camera: frame the speaker, player over shoulder.
-    const sp={afu:afuSprite,mom:momSprite,bard:bardSprite,...patronSprites}[state.npc]??afuSprite;
+    // Dialogue camera: frame the speaker full-body, player over shoulder.
+    // Examinables without a speaker frame the player (was: battle camera).
+    const sp=speakerMesh()??player;
     const mid=sp.position.clone().add(player.position).multiplyScalar(.5);
-    camera.position.lerp(new THREE.Vector3(mid.x,2.6,mid.z+5.6),.08);
-    camera.lookAt(sp.position.x,1.25,sp.position.z);
+    camera.position.lerp(new THREE.Vector3(mid.x,2.35,mid.z+6.0),.08);
+    camera.lookAt(sp.position.x,1.15,sp.position.z);
   }else{
     $('prompt').classList.add('hidden');
     // Storm-style arena camera: behind player, dummy centered.
-    camera.position.lerp(new THREE.Vector3(player.position.x*.55-.25,2.5,player.position.z+5.4),.08);
-    camera.lookAt((player.position.x+dummy.position.x)/2,1.35,dummy.position.z);
+    camera.position.lerp(new THREE.Vector3(player.position.x*.55-.25,2.65,player.position.z+5.8),.08);
+    camera.lookAt((player.position.x+dummy.position.x)/2,1.25,dummy.position.z);
     if(state.phase==='dodge'){
       const left=state.deadline-performance.now();
       $('timer').style.width=clamp(left/state.windowMs*100,0,100)+'%';
       if(left<=-180) answerDodge('timeout');
     }
   }
+  applyIdle(t); // after lookAt: breathing/sway/reactions actually render
   if(shake>0){ camera.position.x+=(Math.random()-.5)*shake*.35;
     camera.position.y+=(Math.random()-.5)*shake*.35; }
   renderer.render(scene,camera);

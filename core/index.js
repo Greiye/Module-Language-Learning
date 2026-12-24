@@ -11,3 +11,4 @@ export * from './dictionary.js';
 export * from './kanji-strokes.js';
 export * from './fsrs.js';
 export * from './wanakana-lite.js';
+export * from './idle.js';
