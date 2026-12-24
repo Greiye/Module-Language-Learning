@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as LP from './lowpoly.js';
-import { DIRECTIONS as CORE_DIRECTIONS, STROKES, VOCAB as CORE_VOCAB,
+import { DIRECTIONS as CORE_DIRECTIONS, VOCAB as CORE_VOCAB,
   createMastery, recordSuccess, scaffoldText, ghostLevel as coreGhostLevel,
   dodgeWindowMs, buildChoices, applyMeter, loadContentPack, npcsFromPack, DEFAULT_PACK,
   defaultStorage, stateFromSave, createAutosaver, pendingUnlock, nextThreshold,
@@ -9,7 +9,10 @@ import { DIRECTIONS as CORE_DIRECTIONS, STROKES, VOCAB as CORE_VOCAB,
   buildGuessChoices, buildClozeChoices, answerGuess, answerCloze,
   nextSongLine, clozeText, songWords, PATRONS, patronsFromPack, patronReward,
   CELLAR_VOCAB_NEED, CELLAR_ROUNDS, CELLAR_WORD, canEnterCellar,
-  createCellarRun, recordCellarRound, cellarReward }
+  createCellarRun, recordCellarRound, cellarReward,
+  loadDictionary, EMPTY_DICTIONARY, loadStrokeSet, EMPTY_STROKES,
+  strokesForDirection, scoreStrokes, recordReview, dueCards, nextDueAt,
+  Grade, toKana, checkTypedAnswer }
   from '../core/index.js';
 let DIRECTIONS=CORE_DIRECTIONS;
 let VOCAB=CORE_VOCAB;
@@ -17,6 +20,11 @@ let npcs=npcsFromPack(DEFAULT_PACK);
 let registerPairs=DEFAULT_PACK.registerPairs??[];
 let songs=SONGS;
 let patrons=patronsFromPack(DEFAULT_PACK);
+// v1.1.0 adapted free resources (ATTRIBUTION.md): OpenJLPT dictionary +
+// KanjiVG stroke data load async; empty fallbacks keep file:// working.
+let dictionary=EMPTY_DICTIONARY, strokeSet=EMPTY_STROKES;
+loadDictionary().then(d=>{ dictionary=d; });
+loadStrokeSet().then(s2=>{ strokeSet=s2; });
 loadContentPack().then(pack=>{ DIRECTIONS=pack.directions; VOCAB=pack.vocab; npcs=npcsFromPack(pack);
   registerPairs=pack.registerPairs??registerPairs; songs=pack.songs??songs;
   patrons=patronsFromPack(pack).length?patronsFromPack(pack):patrons; });
@@ -28,7 +36,7 @@ const state = {
   mastery:createMastery(DIRECTIONS.map(d=>d.id)),
   affection:0, approval:0, vocab:new Set(), questDone:false, hasFish:false,
   unlocks:{afu:[],mom:[]}, pairSession:null, registerIdx:0, songSession:null,
-  cellarCleared:false, cellarRun:null, patronIdx:{},
+  cellarCleared:false, cellarRun:null, patronIdx:{}, cards:{}, drawTarget:null, drawPractice:false,
   seen:new Set(), current:null, deadline:0, windowMs:0, phase:null, busy:false,
 };
 // v0.7.0 persistence: restore progress, autosave (debounced) on change.
@@ -39,11 +47,17 @@ const saveStorage=defaultStorage();
   state.affection=restored.affection; state.approval=restored.approval;
   state.vocab=restored.vocab; state.questDone=restored.questDone;
   state.hasFish=restored.hasFish; state.unlocks=restored.unlocks;
-  state.cellarCleared=restored.cellarCleared;
+  state.cellarCleared=restored.cellarCleared; state.cards=restored.cards??{};
   state.seen=new Set(Object.keys(state.mastery).filter(id=>state.mastery[id]>0));
 }
 const autosaver=createAutosaver(saveStorage,()=>state,500);
 const scheduleSave=()=>autosaver.schedule();
+// FSRS review hook: good=Good, register bonk=Hard (meaning known,
+// register wrong), wrong/timeout=Again. Cards persist in save v1.
+function fsrs(id,kind){
+  recordReview(state.cards,id,
+    kind==='good'?Grade.Good:kind==='bonk'?Grade.Hard:Grade.Again);
+}
 addEventListener('beforeunload',()=>autosaver.flush());
 const $ = id => document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -290,6 +304,10 @@ const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xffe0b3,siz
 dust.position.y=2; scene.add(dust);
 const keys={}; const stickVec={x:0,y:0};
 addEventListener('keydown',e=>{
+  if(/INPUT|TEXTAREA/.test(e.target?.tagName||'')){
+    if(e.key==='Escape') e.target.blur();
+    return;
+  }
   if(e.key==='Escape'){ exitToExplore(); return; }
   keys[e.key.toLowerCase()]=true;
   if(e.key.toLowerCase()==='e') interact();
@@ -327,7 +345,7 @@ $('resetBtn').addEventListener('click',()=>{
   state.affection=0; state.approval=0; state.vocab=new Set();
   state.questDone=false; state.hasFish=false; state.seen=new Set();
   state.unlocks={afu:[],mom:[]}; state.pairSession=null; state.songSession=null;
-  state.cellarCleared=false; state.cellarRun=null; state.patronIdx={};
+  state.cellarCleared=false; state.cellarRun=null; state.patronIdx={}; state.cards={};
   state.npcIdx={afu:0,mom:0};
   setMeters(); $('notebook').classList.add('hidden');
 });
@@ -371,6 +389,7 @@ function say(line,sub=''){
   $('line').textContent=line; $('subline').textContent=sub;
 }
 function choices(list){
+  $('typedRow').classList.add('hidden');
   const boxEl=$('choices'); boxEl.innerHTML='';
   for(const c of list){
     const b=document.createElement('button'); b.type='button';
@@ -378,6 +397,25 @@ function choices(list){
     b.addEventListener('click',()=>{ c.fn(); scheduleSave(); }); boxEl.appendChild(b);
   }
 }
+// Free-typing reply (WanaKana-style romaji->kana): production instead
+// of recognition. Live kana preview; checked vs correct/bonk replies.
+let typedHandler=null;
+function showTyped(correct,bonk,onKind){
+  const row=$('typedRow'), input=$('typedInput');
+  input.value=''; $('typedKana').textContent='';
+  row.classList.remove('hidden');
+  typedHandler=()=>{
+    const kind=checkTypedAnswer(input.value,correct,bonk);
+    row.classList.add('hidden'); onKind(kind);
+  };
+}
+$('typedInput').addEventListener('input',e=>{
+  $('typedKana').textContent=toKana(e.target.value);
+});
+$('typedInput').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&typedHandler) typedHandler();
+});
+$('typedBtn').addEventListener('click',()=>typedHandler&&typedHandler());
 const BATTLE_X=-.85; // player stands left of dummy so sprites do not overlap in arena camera
 function exitToExplore(){
   if(!$('notebook').classList.contains('hidden')){ $('notebook').classList.add('hidden'); return; }
@@ -414,7 +452,9 @@ function interact(){
     ()=>{dummy.rotation.z=0;});
   say('かかしだ。にほんごで たたかおう！','I am the scarecrow. Let us fight in Japanese! Dodge the direction I call.');
   speak('かかしだ。日本語で戦おう！');
-  choices([{label:'はじめる Start',fn:()=>nextAttack()},{label:'やめる Leave',fn:endBattle}]);
+  choices([{label:'はじめる Start',fn:()=>nextAttack()},
+    ...(strokeSet.size?[{label:'漢字練習 Kanji practice (N5)',fn:startKanjiPractice}]:[]),
+    {label:'やめる Leave',fn:endBattle}]);
 }
 function scaffold(d){ return scaffoldText(d,state.mastery); }
 function nextAttack(repeat=null){
@@ -442,7 +482,7 @@ function answerDodge(key){
   const d=state.current;
   if(key===d.key){
     setBars(); // successful dodge = zero HP loss, bar reasserted
-    recordSuccess(state.mastery,d.id); scheduleSave();
+    recordSuccess(state.mastery,d.id); fsrs('direction:'+d.id,'good'); scheduleSave();
     if(state.cellarRun){
       recordCellarRound(state.cellarRun,true);
       const tx2=BATTLE_X+(d.id==='left'?-1.2:d.id==='right'?1.2:0);
@@ -466,6 +506,7 @@ function answerDodge(key){
     speak('よけた！');
     setTimeout(riposte,650);
   }else{
+    fsrs('direction:'+d.id,'wrong');
     if(!state.cellarRun) state.playerHp-=12; setBars(); shake=.35; flash(player);
     tween(200,k=>{ dummy.rotation.z=-Math.sin(k*Math.PI)*.5; },()=>dummy.rotation.z=0);
     moveTo(player,new THREE.Vector3(player.position.x,1.05,player.position.z+.6),220);
@@ -491,7 +532,7 @@ function hit(dmg,correct){
   state.busy=true; state.phase=null;
   const d=state.current;
   if(correct){
-    state.dummyHp-=dmg; recordSuccess(state.mastery,d.id); scheduleSave();
+    state.dummyHp-=dmg; recordSuccess(state.mastery,d.id); fsrs('direction:'+d.id,'good'); scheduleSave();
     shake=dmg>=25?.5:.3; flash(dummy,0xffe08a);
     burst(dummy.position.clone().add(new THREE.Vector3(0,.3,0)));
     tween(320,k=>{ dummy.rotation.z=Math.sin(k*Math.PI)*.34;
@@ -500,6 +541,7 @@ function hit(dmg,correct){
     say(dmg>=25?'いい へんじだ！':'あたった！',`${d.kanji} ${d.kana} = ${d.gloss} · ${dmg} damage`);
     speak(d.reply);
   }else{
+    fsrs('direction:'+d.id,'wrong');
     state.playerHp-=8;
     say(`ちがう。${d.kanji}は「${d.gloss}」。`,'Wrong. Bonk. It repeats next round.');
     speak(d.kana,.6);
@@ -529,7 +571,36 @@ function endBattle(){
   $('speaker').textContent='案山子 (かかし)';
   player.position.set(0,1.05,1.2);
 }
+function cardLabel(id){
+  if(id.startsWith('direction:')){ const d=DIRECTIONS.find(x=>x.id===id.slice(10));
+    return d?`${d.kanji} ${d.kana} (${d.gloss})`:id; }
+  if(id.startsWith('kanji:')) return `漢字 ${id.slice(6)} draw`;
+  if(id.startsWith('vocab:')) return id.slice(6);
+  if(id.startsWith('phrase:')) return id.slice(7).replace(':',' #');
+  if(id.startsWith('song:')) return `♪ ${id.slice(5)}`;
+  return id;
+}
+function renderDueQueue(){
+  const due=dueCards(state.cards), total=Object.keys(state.cards).length;
+  const next=nextDueAt(state.cards);
+  $('dueQueue').innerHTML=`<b>復習 Review (FSRS)</b> — ${due.length} due now / ${total} cards`+
+    (due.length?`<br>${due.slice(0,8).map(c=>cardLabel(c.id)).join(' · ')}`+
+      `<br>Daily review at the notice board 掲示板.`:
+      total?`<br>Next due ${new Date(next).toLocaleString()}`:
+      '<br>Answer in battle/dialogue to start review cards.');
+}
+$('dictSearch').addEventListener('input',e=>{
+  const q=e.target.value.trim(), box=$('dictResults');
+  if(!q){ box.innerHTML=''; return; }
+  if(!dictionary.size){ box.innerHTML='<div class="dictEntry">Dictionary data not loaded (offline / file://). Tavern vocab below still works.</div>'; return; }
+  const hits=dictionary.search(q,6);
+  box.innerHTML=hits.length?hits.map(w=>`<div class="dictEntry"><b>${w.word}</b> ${w.reading} · ${w.romaji} · ${w.level}
+    <span>${(w.meanings||[]).join('; ')}</span>
+    ${w.example?`<span>${w.example.ja}<br>${w.example.en}</span>`:''}</div>`).join('')
+    :'<div class="dictEntry">No match in N5+N4 dictionary.</div>';
+});
 function showNotebook(){
+  renderDueQueue();
   $('words').innerHTML=DIRECTIONS.map(d=>`
     <div class="word"><b>${d.kanji}</b><span>${d.kana} · ${d.romaji}</span>
     <span>${state.seen.has(d.id)?d.gloss:'??? — meet it in battle'}</span>
@@ -538,6 +609,8 @@ function showNotebook(){
     +songWords(songs).map(w=>`<div class="word"><b>${w.word}</b><span>${w.kana} · ${w.romaji}</span><span>${state.vocab.has(w.word)?w.gloss+' ♪':'??? — learn it from the bard'}</span><span>Mastery ${state.mastery['song:'+w.word]||0}</span></div>`).join('')
     +patrons.map(pt=>`<div class="word"><b>${pt.word[0]}</b><span>${pt.word[1]}</span><span>${state.vocab.has(pt.word[0])?pt.word[2]+' · '+pt.name:'??? — talk to '+pt.name}</span><span>Mastery ${state.mastery['patron:'+pt.id]||0}</span></div>`).join('')
     +`<div class="word"><b>${CELLAR_WORD[0]}</b><span>${CELLAR_WORD[1]}</span><span>${state.cellarCleared?'★ cellar cleared':'??? — cellar door inscription, '+CELLAR_VOCAB_NEED+' words'}</span></div>`
+    +(dictionary.size?dictionary.townWordPool('N4',6).map(w=>
+      `<div class="word"><b>${w.word}</b><span>${w.reading} · ${w.romaji} · ${w.level} town preview</span><span>${(w.meanings||[]).join('; ')}</span></div>`).join(''):'')
     +`<div class="word"><b>何と言いますか</b><span>nan to iimasu ka</span>
       <span>How do you say it? — これは日本語で何と言いますか？</span></div>`;
   $('notebook').classList.remove('hidden');
@@ -547,16 +620,23 @@ function showNotebook(){
 // ---------- Kanji drawing strike (v0.2, item 7) ----------
 const drawCanvas=$('drawCanvas'), dctx=drawCanvas.getContext('2d');
 let drawn=[], drawing=false, drawStart=0;
-function ghostLevel(d){ return coreGhostLevel(state.mastery,d.id); }
+function drawStrokes(){
+  return state.drawTarget?.strokes||strokesForDirection(state.current,strokeSet);
+}
+function ghostLevel(d){
+  const id=state.drawTarget?.masteryId||d?.id;
+  return coreGhostLevel(state.mastery,id);
+}
 function renderGhost(progress=1){
   const d=state.current, lvl=ghostLevel(d), W=drawCanvas.width;
+  const ref=drawStrokes();
   dctx.clearRect(0,0,W,W);
   dctx.strokeStyle='#00000018'; dctx.lineWidth=1;
   dctx.beginPath(); dctx.moveTo(W/2,0); dctx.lineTo(W/2,W); dctx.moveTo(0,W/2); dctx.lineTo(W,W/2); dctx.stroke();
   if(lvl>0){
     dctx.strokeStyle='rgba(90,58,30,.35)'; dctx.lineWidth=13; dctx.lineCap='round'; dctx.lineJoin='round';
-    STROKES[d.id].forEach((stroke,i)=>{
-      if(i/STROKES[d.id].length>progress) return;
+    ref.forEach((stroke,i)=>{
+      if(i/ref.length>progress) return;
       dctx.beginPath();
       stroke.forEach(([x,y],j)=> j?dctx.lineTo(x*W,y*W):dctx.moveTo(x*W,y*W));
       dctx.stroke();
@@ -571,11 +651,25 @@ function renderGhost(progress=1){
     dctx.stroke();
   }
 }
+function learnedKanjiChars(){
+  const chars=new Set(DIRECTIONS.map(d=>d.kanji));
+  for(const w of state.vocab) for(const ch of w) if(strokeSet.has(ch)) chars.add(ch);
+  return [...chars];
+}
 function startDraw(){
   if(state.phase!=='riposte'||state.busy) return;
   state.busy=true; state.phase='draw'; drawn=[]; drawStart=performance.now();
   const d=state.current;
-  say(`書け！ ${d.kanji}`,'Draw it. Stroke order matters. Faster draw, harder strike.');
+  // Half the time, draw a random learned N5 kanji (KanjiVG) instead of
+  // the direction kanji; fallback is the direction's own strokes.
+  state.drawTarget=null; state.drawPractice=false;
+  if(strokeSet.size&&Math.random()<.5){
+    const pick=strokeSet.randomKanji(learnedKanjiChars());
+    if(pick) state.drawTarget={char:pick.char,strokes:pick.strokes,
+      masteryId:'kanji:'+pick.char};
+  }
+  const targetChar=state.drawTarget?.char||d.kanji;
+  say(`書け！ ${targetChar}`,'Draw it. Stroke order matters. Faster draw, harder strike.');
   speak('書け！');
   choices([]);
   $('drawPanel').classList.remove('hidden');
@@ -599,31 +693,52 @@ drawCanvas.addEventListener('pointermove',e=>{ if(!drawing) return;
   drawn[drawn.length-1].push(canvasPoint(e)); renderGhost(1); });
 drawCanvas.addEventListener('pointerup',()=>{drawing=false;renderGhost(1);});
 function scoreDraw(){
-  const d=state.current, ref=STROKES[d.id];
-  if(drawn.length!==ref.length) return {grade:'C',dmg:15,why:`${drawn.length}/${ref.length} strokes`};
-  let err=0;
-  ref.forEach((stroke,i)=>{
-    const a=stroke[0], b=stroke[stroke.length-1];
-    const da=drawn[i][0], db=drawn[i][drawn[i].length-1];
-    err+=Math.hypot(a[0]-da[0],a[1]-da[1])+Math.hypot(b[0]-db[0],b[1]-db[1]);
-  });
-  err/=ref.length;
-  const secs=(performance.now()-drawStart)/1000;
-  const timeBonus=clamp(1-(secs-4)/14,0,1)*5;
-  if(err<.16) return {grade:'S',dmg:Math.round(30+timeBonus),why:'clean form'};
-  if(err<.3)  return {grade:'A',dmg:Math.round(25+timeBonus),why:'good form'};
-  if(err<.48) return {grade:'B',dmg:20,why:'rough form'};
-  return {grade:'C',dmg:15,why:'sloppy, still hits'};
+  return scoreStrokes(drawn,drawStrokes(),(performance.now()-drawStart)/1000);
 }
 $('drawDone').addEventListener('click',()=>{
   if(state.phase!=='draw') return;
   const r=scoreDraw();
   $('drawPanel').classList.add('hidden');
+  const target=state.drawTarget;
+  if(target){ recordSuccess(state.mastery,target.masteryId);
+    fsrs(target.masteryId,r.grade==='C'?'bonk':'good'); scheduleSave(); }
+  if(state.drawPractice){
+    state.drawPractice=false; state.phase=null; state.busy=false;
+    const info=dictionary.kanjiInfo(target.char);
+    say(`${r.grade}！ ${target.char}`,
+      `Grade ${r.grade} (${r.why})${info?` · ${info.level} · ${(info.meanings||[]).join(', ')} · on ${(info.onyomi||[]).join(' ')} kun ${(info.kunyomi||[]).join(' ')}`:''}`);
+    choices([{label:'もう一字 Another kanji',fn:startKanjiPractice},
+             {label:'酒場へ Back to tavern',fn:endBattle}]);
+    return;
+  }
   state.phase='riposte'; state.busy=false;
   say(`${r.grade}！`,'');
   hit(r.dmg,true);
-  $('subline').textContent=`${state.current.kanji} ${state.current.kana} = ${state.current.gloss} · grade ${r.grade} (${r.why}) · ${r.dmg} damage`;
+  $('subline').textContent=target
+    ?`${target.char} · grade ${r.grade} (${r.why}) · ${r.dmg} damage`
+    :`${state.current.kanji} ${state.current.kana} = ${state.current.gloss} · grade ${r.grade} (${r.why}) · ${r.dmg} damage`;
+  state.drawTarget=null;
 });
+// Standalone N5 kanji writing practice from the dummy menu.
+function startKanjiPractice(){
+  const pick=strokeSet.randomKanji(learnedKanjiChars());
+  if(!pick) return;
+  state.drawTarget={char:pick.char,strokes:pick.strokes,masteryId:'kanji:'+pick.char};
+  state.drawPractice=true; state.phase='draw'; state.busy=false;
+  drawn=[]; drawStart=performance.now();
+  say(`書け！ ${pick.char}`,'Kanji practice (KanjiVG stroke order). Trace, then Strike.');
+  choices([]);
+  $('drawPanel').classList.remove('hidden');
+  $('drawHint').textContent=ghostLevel(null)===2?'Trace the ghost, follow the numbers':
+    ghostLevel(null)===1?'Ghost only':'From memory';
+  const t0=performance.now();
+  (function demo(){
+    const k=(performance.now()-t0)/1100;
+    if(state.phase!=='draw') return;
+    renderGhost(Math.min(k,1));
+    if(k<1) requestAnimationFrame(demo);
+  })();
+}
 
 
 // ---------- v0.3.0 Af-chan + mom ----------
@@ -661,10 +776,12 @@ function talkNpc(kind){
   tween(500,k=>{sprite.position.y=baseY+Math.abs(Math.sin(k*Math.PI*3))*.09;},
     ()=>sprite.position.y=baseY);
   choices(built.choices.map(c=>({label:c.label,fn:()=>answerNpc(c.kind)})));
+  showTyped(built.correct,built.register,kind=>answerNpc(kind));
 }
 function answerNpc(kind){
   if(state.phase!=='talk') return;
   state.phase=null;
+  fsrs(`phrase:${state.npc}:${state.npcIdx[state.npc]%npcs[state.npc].data.length}`,kind);
   const npc=npcs[state.npc];
   const sprite=state.npc==='afu'?afuSprite:momSprite;
   if(kind==='good'){
@@ -726,6 +843,7 @@ function nextPairStep(){
     `${built.data.sub} · Say: "${built.pair.meaning}" · ${built.register} register · phrases unvalidated`);
   speakAs(built.data.line,npc);
   choices(built.choices.map(c=>({label:c.label,fn:()=>answerPairStep(c.kind)})));
+  showTyped(built.data.correct,built.data.bonk,kind=>answerPairStep(kind));
 }
 function answerPairStep(kind){
   if(state.phase!=='register') return;
@@ -777,11 +895,13 @@ function talkPatron(id){
   tween(500,k=>{sp.position.y=baseY+Math.abs(Math.sin(k*Math.PI*3))*.07;},
     ()=>sp.position.y=baseY);
   choices(built.choices.map(c=>({label:c.label,fn:()=>answerPatron(c.kind)})));
+  showTyped(built.correct,built.register,kind=>answerPatron(kind));
 }
 function answerPatron(kind){
   if(state.phase!=='patron') return;
   state.phase=null;
   const patron=patrons.find(pt=>pt.id===state.npc); if(!patron) return closeTalk();
+  fsrs(`phrase:${patron.id}:${(state.patronIdx[patron.id]||0)%patron.data.length}`,kind);
   const sp=patronSprites[patron.id];
   const idx=state.patronIdx[patron.id]||0;
   const [, ,correct,gloss]=patron.data[idx%patron.data.length];
@@ -859,6 +979,7 @@ function answerSongCloze(kind){
   const isNew=!state.vocab.has(r.word.word);
   state.vocab.add(r.word.word);
   if(r.correct) recordSuccess(state.mastery,'song:'+r.word.word);
+  fsrs('song:'+r.word.word,r.correct?'good':'wrong');
   scheduleSave();
   say(r.line.japanese,
     `${r.correct?'正解！':'答えは「'+r.word.surface+'」'} · ${r.word.word} (${r.word.kana} · ${r.word.romaji}) = ${r.word.gloss}`+
@@ -883,12 +1004,37 @@ function finishSong(){
   choices([{label:'もう一曲 Another song',fn:talkBard},{label:'酒場へ Back',fn:closeTalk}]);
 }
 
+// Daily FSRS review at the notice board: recall check per due card.
+function startDailyReview(queue){
+  if(!queue.length){
+    say('復習おわり！','Review done. Cards rescheduled by FSRS.');
+    choices([{label:'酒場へ Back',fn:closeTalk}]); return;
+  }
+  state.phase='review';
+  const card=queue[0];
+  $('speaker').textContent='掲示板 復習';
+  say(cardLabel(card.id),
+    `Due review · reps ${card.reps} · lapses ${card.lapses}. Do you remember it? Say it aloud, then grade honestly.`);
+  choices([
+    {label:'覚えてる Remembered',fn:()=>{recordReview(state.cards,card.id,Grade.Good);
+      scheduleSave(); startDailyReview(queue.slice(1));}},
+    {label:'簡単 Easy',fn:()=>{recordReview(state.cards,card.id,Grade.Easy);
+      scheduleSave(); startDailyReview(queue.slice(1));}},
+    {label:'忘れた Forgot',fn:()=>{recordReview(state.cards,card.id,Grade.Again);
+      scheduleSave(); startDailyReview(queue.slice(1));}},
+    {label:'酒場へ Back',fn:closeTalk},
+  ]);
+}
 // ---------- v0.4.0 room build-outs ----------
 const examinables=[
  {id:'board',pos:new THREE.Vector3(-6.4,1.2,-3),label:'掲示板を読む Read notice board',
   run(){ state.mode='talk'; state.phase='board'; $('speaker').textContent='掲示板';
-    say('「猫を探しています。魚を持ってきてください。」','Notice: "Looking for a cat. Please bring fish." Read it right to unlock the quest.');
-    choices(shuffle([
+    const due=dueCards(state.cards);
+    say('「猫を探しています。魚を持ってきてください。」',
+      'Notice: "Looking for a cat. Please bring fish."'+(due.length?` 復習 ${due.length} review card(s) due (FSRS).`:''));
+    choices([...(due.length?[{label:`復習 Daily review (${due.length} due)`,
+        fn:()=>startDailyReview(due.slice(0,5))}]:[]),
+      ...shuffle([
       {label:'Cat lost, bring fish',fn:()=>{state.questDone=true;state.vocab.add('猫');state.vocab.add('魚');
         say('クエスト開始！','Quest unlocked: find the tavern cat, it wants fish. 猫・魚 added to notebook.');
         choices([{label:'酒場へ Back',fn:closeTalk}]);}},
@@ -896,7 +1042,7 @@ const examinables=[
         choices([{label:'酒場へ Back',fn:closeTalk}]);}},
       {label:'Sake for sale, cheap',fn:()=>{say('ちがう…','Wrong reading. 探しています = looking for.');
         choices([{label:'酒場へ Back',fn:closeTalk}]);}},
-    ])); }},
+    ])]); }},
  {id:'innkeeper',pos:new THREE.Vector3(4.2,1.05,-4.4),label:'店主と話す Talk to innkeeper',
   run(){ state.mode='talk'; state.phase='inn'; $('speaker').textContent='店主';
     say('いらっしゃい。何にしますか？','Welcome. What will you have? The menu is underspecified on purpose: ask a clarification question.');
@@ -934,10 +1080,10 @@ const examinables=[
     const v=VOCAB[Math.floor(Math.random()*VOCAB.length)];
     say(`「${v[0]}」と書いてある。`,`Written on the barrel: ${v[0]} (${v[1]}). What does it mean?`);
     const others=shuffle(VOCAB.filter(x=>x[0]!==v[0])).slice(0,3);
-    choices(shuffle([{label:v[2],fn:()=>{state.vocab.add(v[0]);
+    choices(shuffle([{label:v[2],fn:()=>{state.vocab.add(v[0]); fsrs('vocab:'+v[0],'good'); scheduleSave();
         say('正解！',`${v[0]} ${v[1]} = ${v[2]}. Added to notebook (${state.vocab.size}/8).`);
         choices([{label:'酒場へ Back',fn:closeTalk}]);}},
-      ...others.map(o=>({label:o[2],fn:()=>{say('ちがう。',`No. ${v[0]} ${v[1]} = ${v[2]}.`);
+      ...others.map(o=>({label:o[2],fn:()=>{fsrs('vocab:'+v[0],'wrong'); scheduleSave(); say('ちがう。',`No. ${v[0]} ${v[1]} = ${v[2]}.`);
         choices([{label:'酒場へ Back',fn:closeTalk}]);}}))]));
   }},
  {id:'cellar',pos:new THREE.Vector3(-6.6,1.1,1.5),label:'地下室の扉 Cellar door',
@@ -1113,5 +1259,6 @@ function capturePhoto(){
   },'image/png');
 }
 $('photoBtn').addEventListener('click',capturePhoto);
-addEventListener('keydown',e=>{ if(e.key==='p'||e.key==='P') capturePhoto(); });
+addEventListener('keydown',e=>{ if(/INPUT|TEXTAREA/.test(e.target?.tagName||'')) return;
+  if(e.key==='p'||e.key==='P') capturePhoto(); });
 setBars(); setMeters(); tick();

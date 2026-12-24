@@ -7,3 +7,7 @@ export * from './save.js';
 export * from './songs.js';
 export * from './patrons.js';
 export * from './cellar.js';
+export * from './dictionary.js';
+export * from './kanji-strokes.js';
+export * from './fsrs.js';
+export * from './wanakana-lite.js';

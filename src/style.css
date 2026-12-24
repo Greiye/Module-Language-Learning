@@ -35,3 +35,12 @@ button:active{transform:scale(.97)}
 #drawHint{margin:8px 0;opacity:.9}
 
 #affection{background:linear-gradient(90deg,#e5638c,#ffb3c8);width:0%}#approval{background:linear-gradient(90deg,#7a9e43,#c5e08a);width:0%}
+
+#typedRow{display:flex;gap:8px;margin-top:10px;align-items:center}
+#typedInput{flex:1;min-width:0;padding:11px;border-radius:10px;border:1px solid #d8b878;background:#17100b;color:#f5e9d3;font-size:16px}
+#typedKana{font-size:18px;color:#e8c87a;min-width:2em}
+#dictSearch{width:100%;padding:11px;border-radius:10px;border:1px solid #d8b878;background:#17100b;color:#f5e9d3;font-size:16px;margin:8px 0}
+#dictResults{display:grid;gap:8px;margin-bottom:12px}
+.dictEntry{border:1px solid #8a6a3f;border-radius:10px;padding:10px 14px}
+.dictEntry b{font-size:22px}.dictEntry span{display:block;opacity:.88}
+#dueQueue{border:1px dashed #d8b878;border-radius:10px;padding:10px 14px;margin-bottom:8px}

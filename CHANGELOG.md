@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.0
+- Adapted free resources (see ATTRIBUTION.md; CC BY-SA data in data/, separate from code):
+  - OpenJLPT N5+N4 (CC BY-SA 4.0): 1,304 vocab / 253 kanji / 179 grammar, trimmed to ~420KB. Notebook dictionary search (word/reading/romaji/English, example sentences) + N4 town-preview word pool. Core: core/dictionary.js.
+  - KanjiVG N5 (CC BY-SA 3.0): 84 kanji / 501 strokes as normalized polylines (~117KB). Dummy menu kanji practice; riposte draw randomly uses a learned N5 kanji half the time, direction strokes as fallback. Core: core/kanji-strokes.js.
+  - FSRS scheduler (algorithm from ts-fsrs, MIT; reimplemented, default FSRS-5 weights): review cards for directions/phrases/vocab/songs/kanji, persisted additively in save v1 (cards), due queue in notebook, daily review at notice board. Core: core/fsrs.js.
+  - WanaKana-style romaji->kana (MIT-inspired, original implementation): free-typing reply in NPC/patron/register dialogue with live kana preview, checked good/bonk/wrong. Core: core/wanakana-lite.js.
+- Offline/file://: dictionary + stroke data fail soft to empty; tavern game unchanged.
+
 ## v1.0.2
 - Player 8-direction facing: sprite now turns with movement vector (profile/back/three-quarter views), idle keeps last facing; battle/cellar set east profile facing the dummy. Previously player was static front-facing in all directions.
 
