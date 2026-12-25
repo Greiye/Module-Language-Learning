@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.1
+- Art cleanup: character/prop PNGs defringed (white-matte unmultiply, alpha binarized to hard pixel edges, near-white silhouette fringe eroded 1px; 57,811 semi-transparent edge pixels -> 0 across 68 files). Sprite alphaTest .08 -> .5 so any remaining fringe is discarded at render.
+- Better textures: renderer sRGB output explicit; tiles/backdrop/canvas sprites get max anisotropy + trilinear mipmaps (painterly surfaces stay sharp at grazing angles); pixel sprites keep Nearest/no-mipmap per v0.5.1 decision.
+- Fix characters cut partially: innkeeper was inside the counter box (lower half occluded) — moved to west end of bar; patrons were behind tabletops — standing clear of tables; mom clear of stool/barrels, cat out from under round table; all feet raised +.04-.05m above tatami (bottoms at y=0 were sliced by floor planes); dodge-down crouch y .62 -> .95 (was -.43m under floor). Sprites are now opaque alpha-cutouts (transparent:false, alphaTest .5, renderOrder 10, frustumCulled off) for correct depth vs furniture. NPC body colliders added; dialogue camera frames speaker full-body (examinables no longer fall into battle camera).
+- Idle breathing animation: every character breathes (scaleY 1.000-1.015, bob +/-.01m, sway ~.01rad, ~2.4s period phase-offset per character; dummy slower hover, cat faster, bard/patrons sway more). Speaker breath damps under talk bounce; battle stance breathes faster/deeper; prefers-reduced-motion disables. Pure math in core/idle.js (+tests). Reaction leans/talk bounce now apply after billboard lookAt — previously lookAt overwrote every rotation.z tween, so reactions never rendered.
+
 ## v1.1.0
 - Adapted free resources (see ATTRIBUTION.md; CC BY-SA data in data/, separate from code):
   - OpenJLPT N5+N4 (CC BY-SA 4.0): 1,304 vocab / 253 kanji / 179 grammar, trimmed to ~420KB. Notebook dictionary search (word/reading/romaji/English, example sentences) + N4 town-preview word pool. Core: core/dictionary.js.
