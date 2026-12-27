@@ -21,6 +21,7 @@ export function emptySave(now = Date.now()) {
     unlocks: { afu: [], mom: [] },
     cellarCleared: false,
     cards: {},
+    hiraganaSeen: [],
     updatedAt: new Date(now).toISOString(),
   };
 }
@@ -54,6 +55,10 @@ export function createSave(state = {}, now = Date.now()) {
     cellarCleared: src.cellarCleared === true,
     // Additive v1 field (v1.1.0): FSRS review cards; old saves default {}.
     cards: normalizeCards(src.cards),
+    // Additive v1 field (v1.2.0): introduced hiragana; old saves default [].
+    hiraganaSeen: [...new Set((Array.isArray(src.hiraganaSeen) ? src.hiraganaSeen
+      : src.hiraganaSeen instanceof Set ? [...src.hiraganaSeen] : [])
+      .filter(v => typeof v === 'string'))],
     updatedAt: new Date(now).toISOString(),
   };
 }
@@ -96,6 +101,8 @@ export function validateSave(raw) {
   if (raw.cellarCleared !== undefined && typeof raw.cellarCleared !== 'boolean') return false;
   // cards optional (pre-v1.1 saves); object when present, entries sanitized.
   if (raw.cards !== undefined && !isPlainObject(raw.cards)) return false;
+  // hiraganaSeen optional (pre-v1.2 saves); array when present.
+  if (raw.hiraganaSeen !== undefined && !Array.isArray(raw.hiraganaSeen)) return false;
   if (typeof raw.updatedAt !== 'string' || Number.isNaN(Date.parse(raw.updatedAt))) return false;
   return true;
 }
@@ -131,6 +138,7 @@ export function stateFromSave(save) {
     unlocks: s.unlocks,
     cellarCleared: s.cellarCleared,
     cards: s.cards ?? {},
+    hiraganaSeen: new Set(s.hiraganaSeen ?? []),
   };
 }
 

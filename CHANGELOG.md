@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.0
+- Hiragana-first dojo at the dummy (あ ひらがな道場): chart grid for 46 basic (あ か さ た な は ま や ら わ/ん) + 25 dakuten + 33 yoon combos, mastery-colored cells, romaji fading by mastery (full -> faint -> gone at mastery 2), tap a kana to hear + trace it.
+- Lesson = 5 new kana/session in row order: see+hear (TTS, romaji first exposure only) -> trace stroke order -> sound recall with no romaji (wrong requeues once) -> confusable head-to-heads (ぬ/め, れ/わ, は/ほ, る/ろ) when the pair is met -> word reading from built-in kana word bank + OpenJLPT/tavern vocab filtered to introduced kana only.
+- Dakuten/combos unlock after all 46 basic introduced. Katakana gate noted in dojo + notebook: 90% basic mastered (42/46) — katakana mode not built yet.
+- KanjiVG hiragana stroke data fetched: 75 kana (46 basic + 25 dakuten + small ゃゅょっ), SVG paths sampled to normalized polylines, data/kanjivg/hiragana.json ~96KB (CC BY-SA 3.0, see ATTRIBUTION.md). Combo trace strokes compose base + small kana. Offline/file://: trace step falls back to say-it-aloud, lesson continues.
+- FSRS cards kana:<kana> (trace/recall/confusable), due-kana review button in dojo, notebook progress card. Save v1 additive field hiraganaSeen; kana mastery/cards ride existing maps; old saves default empty. Core: core/hiragana.js, tests/hiragana.test.mjs (52/52 total).
+
 ## v1.1.1
 - Art cleanup: character/prop PNGs defringed (white-matte unmultiply, alpha binarized to hard pixel edges, near-white silhouette fringe eroded 1px; 57,811 semi-transparent edge pixels -> 0 across 68 files). Sprite alphaTest .08 -> .5 so any remaining fringe is discarded at render.
 - Better textures: renderer sRGB output explicit; tiles/backdrop/canvas sprites get max anisotropy + trilinear mipmaps (painterly surfaces stay sharp at grazing angles); pixel sprites keep Nearest/no-mipmap per v0.5.1 decision.

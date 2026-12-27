@@ -44,3 +44,24 @@ button:active{transform:scale(.97)}
 .dictEntry{border:1px solid #8a6a3f;border-radius:10px;padding:10px 14px}
 .dictEntry b{font-size:22px}.dictEntry span{display:block;opacity:.88}
 #dueQueue{border:1px dashed #d8b878;border-radius:10px;padding:10px 14px;margin-bottom:8px}
+
+#kanaPanel{position:absolute;inset:6% 5%;background:rgba(28,19,12,.97);border:2px solid #d8b878;border-radius:18px;padding:20px;overflow:auto;z-index:5}
+#kanaProgress{border:1px dashed #d8b878;border-radius:10px;padding:10px 14px;margin-bottom:12px}
+#kanaStage{border:1px solid #8a6a3f;border-radius:12px;padding:16px;margin-bottom:14px;text-align:center}
+#kanaStage .bigKana{font-size:clamp(64px,14vw,120px);line-height:1.1;font-weight:800}
+#kanaStage .kanaRomaji{font-size:22px;color:#e8c87a}
+#kanaStage .kanaPrompt{font-size:18px;margin:8px 0}
+#kanaStage .kanaChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px;margin-top:12px}
+#kanaStage .kanaChoices button{font-size:34px;padding:14px}
+#kanaStage .kanaChoices button.wordChoice{font-size:17px}
+#kanaChart{display:grid;gap:14px;margin-bottom:14px}
+.kanaRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:8px}
+.kanaCell{border:1px solid #8a6a3f;border-radius:10px;padding:8px 4px;text-align:center;background:#241812;color:#f5e9d3}
+.kanaCell b{display:block;font-size:30px;line-height:1.15}
+.kanaCell span{display:block;font-size:12px;color:#e8c87a}
+.kanaCell.m1{border-color:#c9a35f;background:#3a2a16}
+.kanaCell.m2{border-color:#a8e063;background:#2c3a1a}
+.kanaCell.m3{border-color:#58b368;background:#1e4028}
+.kanaCell.locked{opacity:.38}
+.kanaSectionTitle{font-weight:800;color:#e8c87a;margin:4px 0 8px}
+#kanaActions{display:flex;flex-wrap:wrap;gap:8px}
