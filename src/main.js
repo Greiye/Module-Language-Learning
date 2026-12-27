@@ -13,6 +13,9 @@ import { DIRECTIONS as CORE_DIRECTIONS, VOCAB as CORE_VOCAB,
   loadDictionary, EMPTY_DICTIONARY, loadStrokeSet, EMPTY_STROKES,
   strokesForDirection, scoreStrokes, recordReview, dueCards, nextDueAt,
   Grade, toKana, checkTypedAnswer,
+  HIRAGANA_ROWS, DAKUTEN_ROWS, COMBO_ROWS, KANA_WORD_BANK, kanaInfo, kanaId,
+  kanaProgress, kanaUnlocked, romajiOpacity, buildKanaChoices, buildLesson,
+  buildConfusableDrill, strokesForKana,
   idleOffset, feetCompensation, talkBounce, reactionLean }
   from '../core/index.js';
 let DIRECTIONS=CORE_DIRECTIONS;
@@ -23,9 +26,10 @@ let songs=SONGS;
 let patrons=patronsFromPack(DEFAULT_PACK);
 // v1.1.0 adapted free resources (ATTRIBUTION.md): OpenJLPT dictionary +
 // KanjiVG stroke data load async; empty fallbacks keep file:// working.
-let dictionary=EMPTY_DICTIONARY, strokeSet=EMPTY_STROKES;
+let dictionary=EMPTY_DICTIONARY, strokeSet=EMPTY_STROKES, kanaStrokeSet=EMPTY_STROKES;
 loadDictionary().then(d=>{ dictionary=d; });
 loadStrokeSet().then(s2=>{ strokeSet=s2; });
+loadStrokeSet('data/kanjivg/hiragana.json').then(s2=>{ kanaStrokeSet=s2; });
 loadContentPack().then(pack=>{ DIRECTIONS=pack.directions; VOCAB=pack.vocab; npcs=npcsFromPack(pack);
   registerPairs=pack.registerPairs??registerPairs; songs=pack.songs??songs;
   patrons=patronsFromPack(pack).length?patronsFromPack(pack):patrons; });
@@ -38,6 +42,7 @@ const state = {
   affection:0, approval:0, vocab:new Set(), questDone:false, hasFish:false,
   unlocks:{afu:[],mom:[]}, pairSession:null, registerIdx:0, songSession:null,
   cellarCleared:false, cellarRun:null, patronIdx:{}, cards:{}, drawTarget:null, drawPractice:false,
+  hiraganaSeen:new Set(), kanaSession:null, drawKana:null,
   seen:new Set(), current:null, deadline:0, windowMs:0, phase:null, busy:false,
 };
 // v0.7.0 persistence: restore progress, autosave (debounced) on change.
@@ -49,6 +54,7 @@ const saveStorage=defaultStorage();
   state.vocab=restored.vocab; state.questDone=restored.questDone;
   state.hasFish=restored.hasFish; state.unlocks=restored.unlocks;
   state.cellarCleared=restored.cellarCleared; state.cards=restored.cards??{};
+  state.hiraganaSeen=restored.hiraganaSeen??new Set();
   state.seen=new Set(Object.keys(state.mastery).filter(id=>state.mastery[id]>0));
 }
 const autosaver=createAutosaver(saveStorage,()=>state,500);
@@ -414,6 +420,8 @@ $('resetBtn').addEventListener('click',()=>{
   state.questDone=false; state.hasFish=false; state.seen=new Set();
   state.unlocks={afu:[],mom:[]}; state.pairSession=null; state.songSession=null;
   state.cellarCleared=false; state.cellarRun=null; state.patronIdx={}; state.cards={};
+  state.hiraganaSeen=new Set(); state.kanaSession=null; state.drawKana=null;
+  $('kanaPanel').classList.add('hidden');
   state.npcIdx={afu:0,mom:0};
   setMeters(); $('notebook').classList.add('hidden');
 });
@@ -486,6 +494,7 @@ $('typedInput').addEventListener('keydown',e=>{
 $('typedBtn').addEventListener('click',()=>typedHandler&&typedHandler());
 const BATTLE_X=-.85; // player stands left of dummy so sprites do not overlap in arena camera
 function exitToExplore(){
+  if(!$('kanaPanel').classList.contains('hidden')){ closeKanaDojo(); return; }
   if(!$('notebook').classList.contains('hidden')){ $('notebook').classList.add('hidden'); return; }
   if(state.mode==='battle') endBattle();
   else if(state.mode==='talk') closeTalk();
@@ -522,6 +531,7 @@ function interact(){
   say('かかしだ。にほんごで たたかおう！','I am the scarecrow. Let us fight in Japanese! Dodge the direction I call.');
   speak('かかしだ。日本語で戦おう！');
   choices([{label:'はじめる Start',fn:()=>nextAttack()},
+    {label:'あ ひらがな道場 Hiragana dojo',fn:openKanaDojo},
     ...(strokeSet.size?[{label:'漢字練習 Kanji practice (N5)',fn:startKanjiPractice}]:[]),
     {label:'やめる Leave',fn:endBattle}]);
 }
@@ -646,6 +656,8 @@ function cardLabel(id){
   if(id.startsWith('direction:')){ const d=DIRECTIONS.find(x=>x.id===id.slice(10));
     return d?`${d.kanji} ${d.kana} (${d.gloss})`:id; }
   if(id.startsWith('kanji:')) return `漢字 ${id.slice(6)} draw`;
+  if(id.startsWith('kana:')){ const k=kanaInfo(id.slice(5));
+    return `あ ${id.slice(5)}${k?' ('+k.romaji+')':''}`; }
   if(id.startsWith('vocab:')) return id.slice(6);
   if(id.startsWith('phrase:')) return id.slice(7).replace(':',' #');
   if(id.startsWith('song:')) return `♪ ${id.slice(5)}`;
@@ -672,7 +684,10 @@ $('dictSearch').addEventListener('input',e=>{
 });
 function showNotebook(){
   renderDueQueue();
-  $('words').innerHTML=DIRECTIONS.map(d=>`
+  const kp=kanaProgress(state.mastery,state.hiraganaSeen);
+  $('words').innerHTML=`<div class="word"><b>あ</b><span>hiragana dojo (dummy)</span>
+    <span>${kp.introduced}/${kp.total} introduced · ${kp.mastered} mastered · katakana gate 90% mastered${kp.katakanaReady?' — ready ★':''}</span></div>`
+    +DIRECTIONS.map(d=>`
     <div class="word"><b>${d.kanji}</b><span>${d.kana} · ${d.romaji}</span>
     <span>${state.seen.has(d.id)?d.gloss:'??? — meet it in battle'}</span>
     <span>Mastery ${state.mastery[d.id]}</span></div>`).join('')
@@ -771,8 +786,13 @@ $('drawDone').addEventListener('click',()=>{
   const r=scoreDraw();
   $('drawPanel').classList.add('hidden');
   const target=state.drawTarget;
-  if(target){ recordSuccess(state.mastery,target.masteryId);
+  if(target){ if(!(state.drawKana&&r.grade==='C')) recordSuccess(state.mastery,target.masteryId);
     fsrs(target.masteryId,r.grade==='C'?'bonk':'good'); scheduleSave(); }
+  if(state.drawKana){
+    const {kana,cb}=state.drawKana; state.drawKana=null;
+    state.phase=null; state.busy=false; state.drawTarget=null;
+    speak(kana,.7); scheduleSave(); cb(r); return;
+  }
   if(state.drawPractice){
     state.drawPractice=false; state.phase=null; state.busy=false;
     const info=dictionary.kanjiInfo(target.char);
@@ -810,6 +830,215 @@ function startKanjiPractice(){
     if(k<1) requestAnimationFrame(demo);
   })();
 }
+
+
+
+// ---------- v1.2.0 Hiragana dojo (dummy menu) ----------
+// Lesson: 5 new kana/session, see+hear -> trace (KanjiVG strokes) ->
+// sound recall (no romaji) -> confusable pairs -> word reading.
+// Dakuten/combos unlock after all 46 basic introduced; katakana gates
+// at 90% basic mastered (note only, not built). FSRS kana:* cards.
+function kanaExtraWords(){
+  return [...(dictionary.vocab||[]),
+    ...VOCAB.map(v=>({word:v[0],reading:v[1],gloss:v[2]}))];
+}
+function openKanaDojo(){
+  say('ひらがな道場だ。','Hiragana first: 46 basic, then dakuten + combos. Romaji fades as you learn.');
+  speak('ひらがなを まなぼう');
+  choices([]);
+  $('kanaPanel').classList.remove('hidden');
+  renderKanaChart();
+  kanaStage(`<div class="bigKana">あ</div>
+    <div class="kanaPrompt">Lesson = 5 new kana: see + hear, trace the strokes,
+    recall by sound (no romaji), read real words. Tap any chart kana to hear + trace it.</div>`);
+}
+function closeKanaDojo(){
+  $('kanaPanel').classList.add('hidden');
+  state.kanaSession=null; state.drawKana=null;
+  $('drawPanel').classList.add('hidden');
+  if(state.mode==='battle') endBattle();
+}
+$('closeKana').addEventListener('click',closeKanaDojo);
+function kanaStage(html){ $('kanaStage').innerHTML=html; }
+function kanaMasteryClass(kana){
+  const m=state.mastery[kanaId(kana)]||0;
+  return m>=3?'m3':m>=2?'m2':m>=1?'m1':'';
+}
+function renderKanaChart(){
+  const p=kanaProgress(state.mastery,state.hiraganaSeen);
+  const due=dueCards(state.cards).filter(c=>c.id.startsWith('kana:')).length;
+  $('kanaProgress').innerHTML=
+    `<b>基本 Basic ${p.introduced}/${p.total} introduced · ${p.mastered} mastered</b>`+
+    ` · 濁音 dakuten + 拗音 combos ${p.dakutenUnlocked?'unlocked ★':'locked — introduce all 46 basic first'}`+
+    `<br>カタカナ Katakana gate: 90% basic mastered (${Math.ceil(p.total*p.katakanaGate)}/${p.total})`+
+    `${p.katakanaReady?' — <b>ready ★</b> (katakana mode comes next)':''}`+
+    (due?` · <b>${due} kana due for review</b>`:'');
+  const cell=k=>{
+    const locked=!kanaUnlocked(k,state.mastery,state.hiraganaSeen);
+    const op=romajiOpacity(state.mastery[kanaId(k.kana)]||0);
+    return `<button type="button" class="kanaCell ${kanaMasteryClass(k.kana)}${locked?' locked':''}"
+      data-kana="${k.kana}" ${locked?'disabled':''}><b>${k.kana}</b>
+      <span style="opacity:${op}">${op?k.romaji:'&nbsp;'}</span></button>`;
+  };
+  const section=(title,rows)=>`<div><div class="kanaSectionTitle">${title}</div>`+
+    rows.map(r=>`<div class="kanaRow">${r.kana.map(cell).join('')}</div>`).join('')+'</div>';
+  $('kanaChart').innerHTML=
+    section('基本 46 Basic — あ か さ た な は ま や ら わ/ん',HIRAGANA_ROWS)+
+    section('濁音・半濁音 Dakuten — unlocks after basic',DAKUTEN_ROWS)+
+    section('拗音 Combos — unlocks after basic',COMBO_ROWS);
+  $('kanaChart').querySelectorAll('.kanaCell:not([disabled])').forEach(b=>
+    b.addEventListener('click',()=>kanaCellTap(b.dataset.kana)));
+}
+function kanaCellTap(kana){
+  const info=kanaInfo(kana); if(!info) return;
+  state.hiraganaSeen.add(kana); scheduleSave();
+  speak(kana,.65);
+  const op=romajiOpacity(state.mastery[kanaId(kana)]||0);
+  kanaStage(`<div class="bigKana">${kana}</div>
+    <div class="kanaRomaji" style="opacity:${op}">${op?info.romaji:'(romaji faded — you know this one)'}</div>
+    <div class="kanaPrompt">${info.row} row · mastery ${state.mastery[kanaId(kana)]||0}</div>
+    <div class="kanaChoices">
+      <button type="button" class="wordChoice" id="kanaHear">聞く Hear</button>
+      <button type="button" class="wordChoice" id="kanaTrace">書く Trace strokes</button>
+    </div>`);
+  $('kanaHear').addEventListener('click',()=>speak(kana,.65));
+  $('kanaTrace').addEventListener('click',()=>startKanaTrace(kana,r=>{
+    kanaStage(`<div class="bigKana">${kana}</div>
+      <div class="kanaPrompt">Grade ${r.grade} (${r.why}) · ${info.romaji}</div>`);
+    renderKanaChart();
+  }));
+  renderKanaChart();
+}
+function startKanaTrace(kana,cb){
+  const strokes=strokesForKana(kana,kanaStrokeSet);
+  if(!strokes){ // offline/file:// fallback: no stroke data loaded
+    kanaStage(`<div class="bigKana">${kana}</div>
+      <div class="kanaPrompt">Stroke data not loaded (offline). Say it aloud, trace it in the air, then continue.</div>
+      <div class="kanaChoices"><button type="button" class="wordChoice" id="kanaTraceSkip">つぎ Next</button></div>`);
+    speak(kana,.65);
+    $('kanaTraceSkip').addEventListener('click',()=>cb({grade:'-',why:'no stroke data'}));
+    return;
+  }
+  state.drawTarget={char:kana,strokes,masteryId:kanaId(kana)};
+  state.drawKana={kana,cb}; state.drawPractice=false;
+  state.phase='draw'; state.busy=false; drawn=[]; drawStart=performance.now();
+  $('drawTitle').textContent=`書け！ ${kana}`;
+  $('drawHint').textContent=ghostLevel(null)===2?'Trace the ghost, follow the numbers':
+    ghostLevel(null)===1?'Ghost only':'From memory';
+  choices([]);
+  $('drawPanel').classList.remove('hidden');
+  const t0=performance.now();
+  (function demo(){
+    const k=(performance.now()-t0)/1100;
+    if(state.phase!=='draw') return;
+    renderGhost(Math.min(k,1));
+    if(k<1) requestAnimationFrame(demo);
+  })();
+}
+function startKanaSession(steps,label){
+  if(!steps.length){ kanaStage(`<div class="kanaPrompt">${label}</div>`); return; }
+  state.kanaSession={steps,idx:0,score:0,total:0,requeued:new Set()};
+  nextKanaStep();
+}
+function kanaFeedback(html,correct){
+  const s=state.kanaSession;
+  kanaStage(html+`<div class="kanaChoices">
+    <button type="button" class="wordChoice" id="kanaNext">${correct?'正解！':'つぎ'} Next</button></div>`);
+  $('kanaNext').addEventListener('click',()=>{ s.idx++; nextKanaStep(); });
+  renderKanaChart();
+}
+function nextKanaStep(){
+  const s=state.kanaSession;
+  if(!s) return;
+  if(s.idx>=s.steps.length){
+    const p=kanaProgress(state.mastery,state.hiraganaSeen);
+    kanaStage(`<div class="bigKana">終</div>
+      <div class="kanaPrompt">Lesson done — ${s.score}/${s.total} correct.
+      Basic ${p.introduced}/${p.total} introduced, ${p.mastered} mastered.
+      ${p.dakutenUnlocked?'Dakuten + combos unlocked ★':''}
+      ${p.katakanaReady?'Katakana gate reached ★':''}</div>`);
+    state.kanaSession=null; renderKanaChart(); scheduleSave();
+    speak('おつかれさま');
+    return;
+  }
+  const step=s.steps[s.idx], info=step.kana?kanaInfo(step.kana):null;
+  if(step.type==='intro'){
+    state.hiraganaSeen.add(step.kana); scheduleSave();
+    speak(step.kana,.65);
+    kanaStage(`<div class="bigKana">${step.kana}</div>
+      <div class="kanaRomaji">${info.romaji}</div>
+      <div class="kanaPrompt">New kana — ${info.row} row. Listen, say it, then trace it.
+      Romaji shows this first time only.</div>
+      <div class="kanaChoices">
+        <button type="button" class="wordChoice" id="kanaHear">聞く Hear again</button>
+        <button type="button" class="wordChoice" id="kanaNext">書く Trace</button>
+      </div>`);
+    $('kanaHear').addEventListener('click',()=>speak(step.kana,.65));
+    $('kanaNext').addEventListener('click',()=>{ s.idx++; nextKanaStep(); });
+    renderKanaChart();
+  }else if(step.type==='trace'){
+    startKanaTrace(step.kana,r=>{
+      const ok=r.grade!=='C'&&r.grade!=='-';
+      if(r.grade!=='-'){ s.total++; if(ok) s.score++; }
+      kanaFeedback(`<div class="bigKana">${step.kana}</div>
+        <div class="kanaPrompt">Grade ${r.grade} (${r.why}) · ${info.romaji}</div>`,ok);
+    });
+  }else if(step.type==='recall'||step.type==='confusable'){
+    speak(step.kana,.65);
+    const opts=buildKanaChoices(step.kana,state.hiraganaSeen);
+    kanaStage(`<div class="kanaPrompt">${step.type==='confusable'
+      ?'似た字 — look-alike drill. ':'聞いて — listen. '}Which kana did you hear? (no romaji)</div>
+      <div class="kanaChoices">${opts.map(k=>
+        `<button type="button" data-kana="${k}">${k}</button>`).join('')}
+        <button type="button" class="wordChoice" id="kanaHear">聞く Hear again</button></div>`);
+    $('kanaHear').addEventListener('click',()=>speak(step.kana,.65));
+    $('kanaStage').querySelectorAll('[data-kana]').forEach(b=>
+      b.addEventListener('click',()=>{
+        const ok=b.dataset.kana===step.kana;
+        s.total++; if(ok) s.score++;
+        if(ok){ recordSuccess(state.mastery,kanaId(step.kana)); fsrs(kanaId(step.kana),'good'); }
+        else{
+          fsrs(kanaId(step.kana),'wrong');
+          const key=step.type+step.kana;
+          if(!s.requeued.has(key)){ s.requeued.add(key); s.steps.push(step); }
+        }
+        scheduleSave(); speak(step.kana,.65);
+        kanaFeedback(`<div class="bigKana">${step.kana}</div>
+          <div class="kanaPrompt">${ok?'正解！':'ちがう — it was'} ${step.kana} = ${info.romaji}
+          ${step.partner?`· look-alike: ${step.partner} = ${kanaInfo(step.partner).romaji}`:''}</div>`,ok);
+      }));
+  }else if(step.type==='word'){
+    const w=step.word;
+    const distractors=shuffle(KANA_WORD_BANK.filter(x=>x.gloss!==w.gloss)).slice(0,3);
+    const opts=shuffle([w,...distractors]);
+    kanaStage(`<div class="bigKana" style="font-size:clamp(40px,9vw,72px)">${w.reading}</div>
+      <div class="kanaPrompt">読んで — read the word. What does it mean?</div>
+      <div class="kanaChoices">${opts.map(o=>
+        `<button type="button" class="wordChoice" data-gloss="${o.gloss}">${o.gloss}</button>`).join('')}</div>`);
+    $('kanaStage').querySelectorAll('[data-gloss]').forEach(b=>
+      b.addEventListener('click',()=>{
+        const ok=b.dataset.gloss===w.gloss;
+        s.total++; if(ok){ s.score++; if(w.word) state.vocab.add(w.word); }
+        scheduleSave(); speak(w.reading,.7);
+        kanaFeedback(`<div class="bigKana" style="font-size:clamp(40px,9vw,72px)">${w.reading}</div>
+          <div class="kanaPrompt">${ok?'正解！':'ちがう —'} ${w.reading} (${w.romaji}) = ${w.gloss}</div>`,ok);
+      }));
+  }
+}
+$('kanaLessonBtn').addEventListener('click',()=>{
+  const lesson=buildLesson(state.mastery,state.hiraganaSeen,kanaExtraWords());
+  startKanaSession(lesson.steps,'Nothing to learn yet.');
+});
+$('kanaConfusableBtn').addEventListener('click',()=>{
+  const steps=buildConfusableDrill(state.hiraganaSeen);
+  startKanaSession(steps,
+    'Confusable pairs unlock as you meet them: ぬ/め (な/ま rows), れ/わ (ら/わ), は/ほ (は row), る/ろ (ら row). Do a lesson first.');
+});
+$('kanaReviewBtn').addEventListener('click',()=>{
+  const due=dueCards(state.cards).filter(c=>c.id.startsWith('kana:'));
+  startKanaSession(due.slice(0,10).map(c=>({type:'recall',kana:c.id.slice(5)})),
+    'No kana due. FSRS schedules reviews after lessons — come back later.');
+});
 
 
 // ---------- v0.3.0 Af-chan + mom ----------

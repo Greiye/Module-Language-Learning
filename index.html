@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Tavern Dummy — Module Language Learning v1.1.1</title>
+<title>Tavern Dummy — Module Language Learning v1.2.0</title>
 <link rel="stylesheet" href="src/style.css">
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}
@@ -13,7 +13,7 @@
 <div id="app">
   <canvas id="game"></canvas>
   <div id="hud">
-    <div id="title">酒場の案山子 <span>Tavern Dummy · v1.1.1</span></div>
+    <div id="title">酒場の案山子 <span>Tavern Dummy · v1.2.0</span></div>
     <div id="bars">
       <div class="bar"><label>You</label><div class="track"><div id="playerHp"></div></div></div>
       <div class="bar"><label>案山子</label><div class="track"><div id="dummyHp"></div></div></div>
@@ -56,6 +56,18 @@
     <div id="dictResults"></div>
     <div id="words"></div>
     <button id="closeNotebook" type="button">Close</button>
+  </div>
+  <div id="kanaPanel" class="hidden">
+    <h2>ひらがな道場 Hiragana Dojo</h2>
+    <div id="kanaProgress"></div>
+    <div id="kanaStage"></div>
+    <div id="kanaChart"></div>
+    <div id="kanaActions">
+      <button id="kanaLessonBtn" type="button">稽古 Lesson — 5 new kana</button>
+      <button id="kanaConfusableBtn" type="button">似た字 Confusable drill ぬ/め れ/わ は/ほ る/ろ</button>
+      <button id="kanaReviewBtn" type="button">復習 Review due kana</button>
+      <button id="closeKana" type="button">酒場へ Back</button>
+    </div>
   </div>
   <div id="touch">
     <div id="stick"><div id="knob"></div></div>

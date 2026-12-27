@@ -23,14 +23,16 @@ Waller's JLPT lists, and Tatoeba.
 - JLPT levels are community approximations; JLPT publishes no
   official lists since 2010.
 
-## KanjiVG — `data/kanjivg/n5.json` (CC BY-SA 3.0)
+## KanjiVG — `data/kanjivg/n5.json` + `data/kanjivg/hiragana.json` (CC BY-SA 3.0)
 
 Stroke-order data from [KanjiVG](https://kanjivg.tagaini.net/)
 (https://github.com/KanjiVG/kanjivg), copyright Ulrich Apel,
 licensed CC BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/
 
-- Subset: 84 N5 kanji. SVG paths sampled to normalized polylines
-  (109×109 viewBox ÷ 109) — a derivative work under CC BY-SA 3.0.
+- Subsets: 84 N5 kanji (n5.json) and 75 hiragana — 46 basic + 25
+  dakuten + small ゃゅょっ (hiragana.json, v1.2.0). SVG paths sampled
+  to normalized polylines (109×109 viewBox ÷ 109) — derivative works
+  under CC BY-SA 3.0.
 
 ## FSRS algorithm — `core/fsrs.js` (MIT)
 

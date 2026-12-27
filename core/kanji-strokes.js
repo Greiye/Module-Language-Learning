@@ -31,7 +31,7 @@ export async function loadStrokeSet(url='data/kanjivg/n5.json',fetchFn=globalThi
     const res=await fetchFn(url);
     if(!res.ok) throw new Error('http '+res.status);
     const data=await res.json();
-    return createStrokeSet(data.kanji??data);
+    return createStrokeSet(data.kanji??data.kana??data);
   }catch(e){ return EMPTY_STROKES; }
 }
 // Direction battle keeps its hand-coded strokes unless KanjiVG has the
