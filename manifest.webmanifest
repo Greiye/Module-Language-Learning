@@ -1,0 +1,9 @@
+{
+  "name": "Tavern Dummy",
+  "short_name": "Tavern",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#17100b",
+  "theme_color": "#17100b"
+}
