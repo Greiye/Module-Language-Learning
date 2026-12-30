@@ -82,8 +82,10 @@ function speak(text, rate=.85){
 
 // ---------- Three.js HD-2D room ----------
 const canvas=$('game');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const renderer=new THREE.WebGLRenderer({canvas,antialias:false,preserveDrawingBuffer:true});
+const RES_KEY='pixelRes'; // view setting, kept out of the save file
+let pixelBase=270; // art pixels on the short screen side, 0 = native
+try{ const v=localStorage.getItem(RES_KEY); if(['0','180','270','360','540'].includes(v)) pixelBase=+v; }catch(e){}
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 const maxAniso=renderer.capabilities.getMaxAnisotropy();
 renderer.shadowMap.enabled=true;
@@ -131,7 +133,7 @@ function sprite(draw,w=256,h=320,scale=1.7){
   // no transparent-sort pop/cut. alphaTest .5 discards AA fringe only.
   const m=new THREE.Mesh(new THREE.PlaneGeometry(scale,scale*h/w),
     new THREE.MeshBasicMaterial({map:tex,transparent:false,side:THREE.DoubleSide,alphaTest:.5}));
-  m.castShadow=true; m.renderOrder=10; m.frustumCulled=false;
+  m.layers.set(1); m.castShadow=true; m.renderOrder=10; m.frustumCulled=false;
   m.userData.height=scale*h/w; scene.add(m); return m;
 }
 const texLoader=new THREE.TextureLoader();
@@ -143,7 +145,7 @@ function texSprite(path,scale=1.7,aspect=.62,order=6){
   const m=new THREE.Mesh(new THREE.PlaneGeometry(scale*aspect,scale),
     new THREE.MeshBasicMaterial({map:tex,transparent:false,side:THREE.DoubleSide,alphaTest:.5}));
   m.userData.baseAspect=aspect; m.userData.height=scale;
-  m.renderOrder=order; m.frustumCulled=false;
+  m.layers.set(1); m.renderOrder=order; m.frustumCulled=false;
   scene.add(m); return m;
 }
 const DIRS=['south','southeast','east','northeast','north','northwest','west','southwest'];
@@ -378,7 +380,7 @@ const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xffe0b3,siz
 dust.position.y=2; scene.add(dust);
 const keys={}; const stickVec={x:0,y:0};
 addEventListener('keydown',e=>{
-  if(/INPUT|TEXTAREA/.test(e.target?.tagName||'')){
+  if(/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||'')){
     if(e.key==='Escape') e.target.blur();
     return;
   }
@@ -426,11 +428,48 @@ $('resetBtn').addEventListener('click',()=>{
   setMeters(); $('notebook').classList.add('hidden');
 });
 
+// World renders low-res, then sprites (layer 1) draw on top at full res,
+// depth-tested against the upscaled world so furniture still hides them.
+let pixelK=0; // screen pixels per art pixel, 0 = native
+const worldRT=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,magFilter:THREE.NearestFilter,minFilter:THREE.NearestFilter,depthTexture:new THREE.DepthTexture(1,1)});
+const blitCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const blitMat=new THREE.ShaderMaterial({
+  uniforms:{color:{value:worldRT.texture},depth:{value:worldRT.depthTexture},size:{value:new THREE.Vector2(1,1)}},
+  depthFunc:THREE.AlwaysDepth,
+  vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D color,depth; uniform vec2 size;
+    void main(){ vec2 uv=gl_FragCoord.xy/size; gl_FragColor=texture2D(color,uv); gl_FragDepth=texture2D(depth,uv).x;
+    #include <colorspace_fragment>
+    }`});
+const blit=new THREE.Mesh(new THREE.PlaneGeometry(2,2),blitMat); blit.frustumCulled=false;
+function renderFrame(){
+  if(!pixelK){ camera.layers.enableAll(); renderer.render(scene,camera); return; }
+  camera.layers.set(0); renderer.setRenderTarget(worldRT); renderer.render(scene,camera);
+  renderer.setRenderTarget(null); renderer.render(blit,blitCam);
+  const bg=scene.background; scene.background=null; renderer.autoClear=false;
+  camera.layers.set(1); renderer.render(scene,camera);
+  scene.background=bg; renderer.autoClear=true;
+}
+
 function resize(){
+  pixelK=pixelBase&&Math.max(1,Math.round(Math.min(innerWidth,innerHeight)*devicePixelRatio/pixelBase)); // integer upscale
+  renderer.setPixelRatio(pixelK?devicePixelRatio:Math.min(devicePixelRatio,2));
   renderer.setSize(innerWidth,innerHeight,false);
+  if(pixelK){
+    const buf=renderer.getDrawingBufferSize(new THREE.Vector2());
+    worldRT.setSize(Math.ceil(buf.x/pixelK),Math.ceil(buf.y/pixelK));
+    blitMat.uniforms.size.value.set(worldRT.width*pixelK,worldRT.height*pixelK);
+  }
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
 }
 addEventListener('resize',resize); resize();
+$('resSelect').value=String(pixelBase);
+$('resSelect').addEventListener('change',e=>{ pixelBase=+e.target.value; try{ localStorage.setItem(RES_KEY,e.target.value); }catch(err){} resize(); });
+function setNav(open){ const n=$('sidenav'); n.classList.toggle('open',open); n.inert=!open; $('menuBtn').setAttribute('aria-expanded',open); }
+$('menuBtn').addEventListener('click',()=>setNav(!$('sidenav').classList.contains('open')));
+$('closeNav').addEventListener('click',()=>setNav(false));
+$('toolbar').addEventListener('click',e=>{ if(e.target.closest('button')) setNav(false); });
+addEventListener('keydown',e=>{ if(e.key==='Escape') setNav(false); });
 
 // ---------- Animation (items 2-7, procedural) ----------
 const tweens=[]; let shake=0;
@@ -1511,7 +1550,7 @@ function tick(){
   applyIdle(t); // after lookAt: breathing/sway/reactions actually render
   if(shake>0){ camera.position.x+=(Math.random()-.5)*shake*.35;
     camera.position.y+=(Math.random()-.5)*shake*.35; }
-  renderer.render(scene,camera);
+  renderFrame();
 }
 // In-game recorder: canvas capture to WebM, downloads locally.
 let recorder=null, recChunks=[];
@@ -1549,12 +1588,12 @@ async function shareOrDownload(blob,name,type){
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
 function capturePhoto(){
-  renderer.render(scene,camera);
+  renderFrame();
   canvas.toBlob(async blob=>{
     if(blob) await shareOrDownload(blob,`tavern-dummy-${captureTag()}.png`,'image/png');
   },'image/png');
 }
 $('photoBtn').addEventListener('click',capturePhoto);
-addEventListener('keydown',e=>{ if(/INPUT|TEXTAREA/.test(e.target?.tagName||'')) return;
+addEventListener('keydown',e=>{ if(/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||'')) return;
   if(e.key==='p'||e.key==='P') capturePhoto(); });
 setBars(); setMeters(); tick();
